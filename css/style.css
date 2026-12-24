@@ -52,7 +52,10 @@ label{font-weight:600;display:block;margin-bottom:5px}.hint{font-size:15px;color
 
 /* Front page */
 /* One screen: title, search and two buttons on white, and the yellow ruler along the bottom. Search results push the ruler down. */
-.front main{display:flex}.hero{flex:1;display:flex;flex-direction:column;padding-top:clamp(28px,9vh,120px)}.hero .band{max-width:920px;padding-bottom:28px}.track{margin-top:auto;flex:none}.hero .ruler{border-bottom:0;border-top:4px solid var(--print);background:var(--tape);color:var(--print)}.hero h1{text-align:center;margin-bottom:clamp(20px,3.4vh,34px)}
+.front main{display:flex}.hero{flex:1;display:flex;flex-direction:column;padding-top:max(28px,50vh - 320px);padding-top:max(28px,50svh - var(--rest,304px))}.hero .band{max-width:920px;padding-bottom:28px}.track{margin-top:auto;flex:none}.hero .ruler{border-bottom:0;border-top:4px solid var(--print);background:var(--tape);color:var(--print)}
+/* --rest is half of everything else on the screen, so the title and search sit in the middle of the white space. A fixed padding keeps the search box still while results appear below it. */
+@media(max-width:899px){.hero{--rest:316px}}@media(max-width:480px){.hero{--rest:343px}}
+.hero h1{text-align:center;margin-bottom:clamp(20px,3.4vh,34px)}
 .hero h1{font-size:clamp(46px,7.2vw,86px);letter-spacing:-.015em}
 /* The changing words sit in boxes as wide as the longest word, so nothing around them moves */
 .pairs{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.16em .24em}.duo{display:flex;align-items:center;gap:.24em}@media(max-width:899px){.verb{width:100%}}
