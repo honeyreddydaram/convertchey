@@ -28,6 +28,7 @@
     "axe-core": "4.14.1",
     "@node-projects/acad-ts": "3.10.0",
     "esbuild": "0.28.2",
-    "@aiden0z/pptx-renderer": "1.4.0"
+    "@aiden0z/pptx-renderer": "1.4.0",
+    "@neslinesli93/qpdf-wasm": "0.3.1"
   }
 }

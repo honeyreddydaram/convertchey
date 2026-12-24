@@ -31,6 +31,8 @@ for f in barlow/files/barlow-latin-{400,600} barlow/files/barlow-latin-ext-{400,
   cp "$N/@fontsource/$f-normal.woff2" vendor/fonts/
 done
 cp "$N/@fontsource/barlow/LICENSE" vendor/fonts/
+take @neslinesli93/qpdf-wasm dist/qpdf.js LICENSE qpdf
+cp "$N/@neslinesli93/qpdf-wasm/dist/qpdf.wasm" vendor/qpdf/
 # acad-ts is many small files, so it is joined into one. Names are kept because the library looks at them while running.
 mkdir -p vendor/acad-ts
 # Fixes a bug in 3.10.0: layout viewports were written to DXF with broken coordinates and swapped codes, so other programs refused the file.

@@ -99,6 +99,20 @@ await expect('PDF to PowerPoint: text, bullets, fonts and colour', 'pdf-to-ppt',
 await expect('PDF to PowerPoint, exact look', 'pdf-to-ppt', 'doc.pdf', (r) => { const z = unzipSync(new Uint8Array(r.out[0].b)); return !!z['ppt/media/image1.png'] && !strFromU8(z['ppt/slides/slide1.xml']).includes('<a:t>'); }, opt('Text', 'exact'));
 await expect('a scan to PowerPoint says it is only a picture', 'pdf-to-ppt', 'scan.pdf', (r) => /only a picture/.test(r.remark));
 await expect('an old .ppt is explained', 'ppt-to-pdf', 'old.ppt', (r) => /old PowerPoint format/.test(r.err));
+const opens = async (r, n = 3) => (await pdfjs.PDFDocument.load(r.out[0].b)).getPageCount() === n, pass = (t) => (p) => p.getByLabel('Password of the PDF').fill(t);
+for (const [what, f, t] of [['PDF password (new kind)', 'locked.pdf', 'Pässw0rd'], ['PDF password (old kind)', 'locked-old.pdf', 'Pässw0rd'], ['PDF that only blocks printing', 'restricted.pdf', '']]) { const r = await convert('unlock-pdf', f, pass(t)); check(r.out.length === 1 && await opens(r).catch(() => false), `${what} removed ${r.err || ''}`); }
+await expect('a wrong password is explained', 'unlock-pdf', 'locked.pdf', (r) => /not the password/.test(r.err), pass('nope'));
+await expect('a missing password is explained', 'unlock-pdf', 'locked.pdf', (r) => /needs a password/.test(r.err));
+await expect('a PDF without a password is explained', 'unlock-pdf', 'doc.pdf', (r) => /has no password/.test(r.err));
+await expect('a damaged PDF is explained', 'unlock-pdf', 'nonsense.pdf', (r) => /not a working PDF/.test(r.err));
+await expect('locked PDFs point to the password tool', 'merge-pdf', ['doc.pdf', 'locked.pdf'], (r) => /Remove a PDF password/.test(r.err));
+await expect('watermark from Word removed', 'pdf-watermark', 'marked.pdf', (r) => magic(r.out[0].b, '%PDF') && /4 of 4 pages/.test(r.remark));
+const clean = await convert('pdf-watermark', 'draft.pdf', async (p) => { await p.getByLabel('What to remove').selectOption('words'); await p.getByLabel('Watermark words').fill('Draft'); });
+writeFileSync(new URL('./files/.clean.pdf', import.meta.url), clean.out[0].b);
+await expect('only the watermark is gone, the text stays', 'pdf-to-word?to=txt', '.clean.pdf', (r) => { const t = r.out[0].b.toString(); return !t.includes('DRAFT') && t.includes('Quarterly report') && t.split('this is not a draft of anything').length === 61; });
+await rm(new URL('./files/.clean.pdf', import.meta.url));
+await expect('no watermark is explained', 'pdf-watermark', 'doc.pdf', (r) => /No watermark was found/.test(r.err));
+await expect('a watermark in a scan is explained', 'pdf-watermark', 'scan.pdf', (r) => /scans or pictures/.test(r.err));
 const { read, flatten } = await import('../js/lib/cad.js');
 const drawing = (r, kind) => { const b = r.out[0].b, d = read(new Uint8Array(b).buffer, kind); return { d, names: [...d.modelSpace.entities].map((e) => e.constructor.name), all: [...d.modelSpace.entities], flat: flatten(d) }; };
 const plan = (r, kind) => { const { names, all, flat } = drawing(r, kind), c = all.find((e) => e.constructor.name === 'Circle'); return names.length === 14 && c.radius === 20 && all.find((e) => e.constructor.name === 'TextEntity').value === 'Plan Überblick' && !flat.items.some((i) => i.layer === 'Hidden'); };
@@ -135,6 +149,7 @@ check(await p.locator('.num').nth(1).inputValue() === '37.77777778' && await p.e
 await p.locator('.num').nth(1).fill('0'); check(await p.locator('.num').nth(0).inputValue() === '32', 'typing in the second box works backwards');
 await p.locator('.num').nth(0).fill('-1000'); check(/absolute zero/.test(await p.locator('.status').textContent()), 'impossible temperature is explained');
 await go(''); await p.getByLabel('What do you want to convert?').fill('pdf to word'); check(/^PDF to WORD/.test(await p.locator('.hits').textContent()), 'search: pdf to word');
+for (const [q, want] of [['watermark remover', 'Remove a PDF watermark'], ['pdf passcode remover', 'Remove a PDF password'], ['unlock pdf', 'Remove a PDF password']]) { await p.getByLabel('What do you want to convert?').fill(q); check((await p.locator('.hits a').allTextContents()).slice(0, 1).join() === want, `search: ${q} (${await p.locator('.hits a').allTextContents()})`); }
 await go(''); { // the ruler: hold the pointer at an edge and it slides, up to 200 and back to 0
   const r = await p.locator('.ruler').boundingBox(), val = async () => +(await p.locator('.ruler input').inputValue()), y = r.y + 80;
   await p.mouse.move(r.x + 300, y); await p.mouse.down(); await p.mouse.move(r.x + r.width - 2, y, { steps: 5 }); const a = await val();

@@ -9,7 +9,7 @@ everything runs inside the visitor's browser, and files are never uploaded.
 |---|---|
 | **Units** | Length, weight, temperature, area, volume, speed, time, data, internet speed, pressure, energy, power, fuel, force, torque, angle, frequency, density, cooking |
 | **Images** | JPG, PNG, WebP, HEIC, GIF, SVG, AVIF, BMP, ICO; resize and compress; images to PDF; Base64; colour codes |
-| **Documents** | PDF to images, Word or text; merge, split and rotate PDFs; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; DWG and DXF to PDF, SVG, PNG, DXF or DWG; PDF to DWG or DXF; PowerPoint to PDF or pictures; PDF to PowerPoint; ZIP |
+| **Documents** | PDF to images, Word or text; merge, split and rotate PDFs; remove a known password or a watermark from a PDF; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; DWG and DXF to PDF, SVG, PNG, DXF or DWG; PDF to DWG or DXF; PowerPoint to PDF or pictures; PDF to PowerPoint; ZIP |
 | **Audio and video** | MP3, WAV, M4A, OGG, FLAC; MP4, WebM, MOV, MKV; sound from video; video to GIF |
 | **Data files** | JSON, YAML, XML, CSV, TSV, Excel |
 | **Text and codes** | Letter case, Base64, URL, hex, binary, HTML entities, Morse, QR codes, hashes |
@@ -41,6 +41,7 @@ On GitHub's free plan the repository must be public for this. Any other host for
 - **PDF to DWG** gives lines, arcs, fills and text. A PDF doesn't store layers, blocks or dimensions. Scans don't work.
 - **PowerPoint to PDF** draws each slide as a picture with searchable text on top. Fonts missing on the device are replaced; animations, video and notes are left out. Old `.ppt` files are not supported.
 - **PDF to PowerPoint** gives editable text boxes over a picture of everything else.
+- **Remove a PDF password** needs the password; it does not guess. **Remove a PDF watermark** works on marks added to a PDF, not on scans or photos.
 - **Word to PDF** uses the browser's print window ("Save as PDF"). Fonts and page layout can differ from Word.
 - Old `.doc` and `.xls` files must first be saved as `.docx` and `.xlsx`.
 - **Audio and video** rely on what the browser can encode. The latest Chrome and Edge handle the most. Very large videos can run out of memory.

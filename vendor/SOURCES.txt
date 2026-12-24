@@ -13,5 +13,6 @@ qrcode-generator 2.0.4  <-  dist/qrcode.mjs
 gifenc 1.0.3  <-  dist/gifenc.esm.js
 exceljs 4.4.0  <-  dist/exceljs.min.js
 pdfjs-dist 6.5.438  <-  legacy/build/pdf.min.mjs
+@neslinesli93/qpdf-wasm 0.3.1  <-  dist/qpdf.js
 @node-projects/acad-ts 3.10.0  <-  dist/index.js, joined into one file with esbuild, with one fix (see tools/vendor.sh)
 @aiden0z/pptx-renderer 1.4.0  <-  dist/aiden0z-pptx-renderer.browser.es.js, minified with esbuild

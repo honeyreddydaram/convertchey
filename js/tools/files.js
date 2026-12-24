@@ -190,7 +190,7 @@ export function pdfToText(root, tool, params) {
 
 async function loadLib(f) {
   const { PDFDocument, EncryptedPDFError } = await import('../../vendor/pdf-lib/pdf-lib.esm.min.js');
-  try { return [await PDFDocument.load(await f.arrayBuffer()), PDFDocument]; } catch (e) { throw new Error(e instanceof EncryptedPDFError || /encrypted/i.test(e.message) ? `${f.name} is locked with a password. Remove the password first.` : `${f.name} is not a working PDF. It may be damaged.`); }
+  try { return [await PDFDocument.load(await f.arrayBuffer()), PDFDocument]; } catch (e) { throw new Error(e instanceof EncryptedPDFError || /encrypted/i.test(e.message) ? `${f.name} is locked with a password. Use “Remove a PDF password” first.` : `${f.name} is not a working PDF. It may be damaged.`); }
 }
 const pdfBlob = async (d) => new Blob([await d.save()], { type: 'application/pdf' });
 export function mergePdf(root, tool, params) {
@@ -222,6 +222,52 @@ export function splitPdf(root, tool, params) {
       return out;
     },
   }, params);
+}
+
+function unlock(bytes, password, signal) {
+  return new Promise((ok, no) => {
+    const w = new Worker(new URL('../lib/qpdf-worker.js', import.meta.url)), end = (f, x) => { w.terminate(); f(x); };
+    signal.addEventListener('abort', () => end(no, new DOMException('', 'AbortError')));
+    w.onmessage = ({ data }) => end(ok, data); w.onerror = () => end(ok, { state: 'failed' }); w.postMessage({ bytes, password }, [bytes.buffer]);
+  });
+}
+export function unlockPdf(root, tool, params) {
+  const off = fileTool(root, {
+    ...PDF, multiple: true, action: 'Remove password', what: 'Your original file is not changed.',
+    options: [{ id: 'password', label: 'Password of the PDF', type: 'password', hint: 'Leave empty if the PDF opens without one but blocks printing or copying' }],
+    async run(files, v, { progress, signal, note }) {
+      const out = [];
+      for (const [i, f] of files.entries()) {
+        progress(i / files.length, files.length > 1 ? `File ${i + 1} of ${files.length}…` : 'Unlocking…');
+        const r = await unlock(new Uint8Array(await f.arrayBuffer()), v.password, signal);
+        if (r.state === 'open') { if (files.length === 1) throw new Error(`${f.name} has no password, so there is nothing to remove.`); note(`${f.name} has no password.`); continue; }
+        if (r.state === 'wrong') throw new Error(v.password ? `That is not the password for ${f.name}. Check capital letters and try again.` : `${f.name} needs a password to open. Type it above. This tool cannot find a password you don’t know.`);
+        if (r.state !== 'done') throw new Error(r.state === 'damaged' ? `${f.name} is not a working PDF. It may be damaged.` : 'Part of this converter could not be loaded. Check your internet connection and try again.');
+        out.push({ name: `${baseName(f.name)}-unlocked.pdf`, blob: new Blob([r.out], { type: 'application/pdf' }) });
+      }
+      return out;
+    },
+  }, params);
+  root.append(notes('You need to know the password. This tool does not guess or break passwords.', 'The new copy opens without a password, so keep it somewhere safe.', 'Signatures in the PDF may no longer count as valid in the new copy.', 'Use it only for files that are yours or that you are allowed to unlock.'));
+  return off;
+}
+export function pdfWatermark(root, tool, params) {
+  const off = fileTool(root, {
+    ...PDF, action: 'Remove watermark', what: 'Your original file is not changed.',
+    options: [{ id: 'how', label: 'What to remove', type: 'select', value: 'auto', options: [['auto', 'Find the watermark for me'], ['words', 'Only the words I type'], ['pictures', 'Also pictures on every page, such as logos']] },
+      { id: 'words', label: 'Watermark words', placeholder: 'DRAFT', hint: 'Exactly as they appear on the page', show: (v) => v.how === 'words' }],
+    async run([f], v, { progress, note }) {
+      if (v.how === 'words' && !/[\p{L}\p{N}]/u.test(v.words)) throw new Error('Type the words of the watermark.');
+      const [doc] = await loadLib(f), lib = await import('../../vendor/pdf-lib/pdf-lib.esm.min.js'), { removeWatermarks } = await import('../lib/watermark.js');
+      progress(0.3, 'Looking for the watermark…'); await breathe();
+      const r = removeWatermarks(doc, lib, { words: v.how === 'words' ? v.words : '', pictures: v.how === 'pictures' });
+      if (!r.removed) throw new Error(!r.words ? 'No watermark was found. The pages look like scans or pictures, and a watermark inside a picture can’t be taken out here.' : v.how === 'words' ? `“${v.words}” was not found as a watermark. Check the spelling, or choose “Find the watermark for me”.` : 'No watermark was found. If it is text, choose “Only the words I type”. If it is a logo, choose “Also pictures on every page”.');
+      note(`Removed from ${r.pages} of ${doc.getPageCount()} page${doc.getPageCount() === 1 ? '' : 's'}. Look through the new file to check it.`);
+      return [{ name: `${baseName(f.name)}-clean.pdf`, blob: await pdfBlob(doc) }];
+    },
+  }, params);
+  root.append(notes('Works for watermarks that were added on top of or behind a PDF page, such as DRAFT or CONFIDENTIAL.', 'It can’t remove a watermark that is part of a scan or a photo.', 'Large slanted text is treated as a watermark. If something else disappears, choose “Only the words I type”.', 'Use it only for files that are yours or that you are allowed to change.'));
+  return off;
 }
 
 /* ---------- Word, Markdown, HTML ---------- */
