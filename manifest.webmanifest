@@ -1,6 +1,6 @@
 {
-    "name": "All-in-one converter",
-    "short_name": "Converter",
+    "name": "Convertchey",
+    "short_name": "Convertchey",
     "description": "Free converters for files, units, money, time and text.",
     "start_url": "./",
     "scope": "./",

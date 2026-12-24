@@ -2,7 +2,7 @@ import { CATEGORIES, TOOLS, toolById } from './registry.js';
 import { search, quickAnswer } from './search.js';
 import { h, sayLater, message, say } from './ui.js';
 
-const NAME = 'All-in-one converter';
+const NAME = 'Convertchey';
 const main = document.getElementById('main');
 let cleanup = null, turn = 0, first = true;
 
