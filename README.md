@@ -11,7 +11,7 @@ everything runs inside the visitor's browser, and files are never uploaded.
 |---|---|
 | **Units** | Size next to a person, drawn to scale; length, weight, temperature, area, volume, speed, time, data, internet speed, pressure, energy, power, fuel, force, torque, angle, frequency, density, cooking |
 | **Images** | JPG, PNG, WebP, HEIC, GIF, SVG, AVIF, BMP, ICO; resize and compress; images to PDF; Base64; colour codes |
-| **Documents** | Compare two drawings or files and see what changed; PDF to images, Word or text; merge, split and rotate PDFs; remove a known password or a watermark from a PDF; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; DWG and DXF to PDF, SVG, PNG, DXF or DWG; PDF to DWG or DXF; PowerPoint to PDF or pictures; PDF to PowerPoint; ZIP |
+| **Documents** | Compare two drawings or files and see what changed; PDF to images, Word or text; merge, split and rotate PDFs; remove a known password or a watermark from a PDF; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; DWG and DXF to PDF, SVG, PNG, DXF or DWG; hand sketch to DWG, DXF or SVG; PDF to DWG or DXF; PowerPoint to PDF or pictures; PDF to PowerPoint; ZIP |
 | **Audio and video** | MP3, WAV, M4A, OGG, FLAC; MP4, WebM, MOV, MKV; sound from video; video to GIF |
 | **Data files** | JSON, YAML, XML, CSV, TSV, Excel |
 | **Text and codes** | Letter case, Base64, URL, hex, binary, HTML entities, Morse, QR codes, hashes |
@@ -40,7 +40,8 @@ On GitHub's free plan the repository must be public for this. Any other host for
 
 - **PDF to Word** takes out the text and guesses headings and paragraphs. Pictures, columns and exact layout are lost. Scanned PDFs have no text to take out.
 - **DWG and DXF** to PDF, SVG or PNG shows the main drawing (model space) from above. Layout pages, 3D solids and attached pictures are left out. Drawings from before AutoCAD release 11 can't be opened.
-- **PDF to DWG** gives lines, arcs, fills and text. A PDF doesn't store layers, blocks or dimensions. Scans don't work.
+- **Hand sketch to DWG** traces a photo or scan (`js/lib/sketch.js`). Engineering mode makes exact lines, arcs and circles; the two art modes make smooth splines or filled black shapes. Handwriting stays as lines.
+- **PDF to DWG** gives lines, arcs, fills and text. A PDF doesn't store layers, blocks or dimensions. For scans, use the hand sketch converter.
 - **PowerPoint to PDF** draws each slide as a picture with searchable text on top. Fonts missing on the device are replaced; animations, video and notes are left out. Old `.ppt` files are not supported.
 - **PDF to PowerPoint** gives editable text boxes over a picture of everything else.
 - **Remove a PDF password** needs the password; it does not guess. **Remove a PDF watermark** works on marks added to a PDF, not on scans or photos.

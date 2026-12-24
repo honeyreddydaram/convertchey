@@ -228,10 +228,11 @@ export function fileTool(root, cfg, params) {
     }
     out.append(h('ul', { class: 'files' }, res.map((r) => {
       const url = URL.createObjectURL(r.blob); urls.push(url);
-      const pic = /^image\//.test(r.blob.type) && res.length <= 60;
+      const pic = !r.pictures && /^image\//.test(r.blob.type) && res.length <= 60;
       return h('li', {}, pic && h('img', { src: url, alt: '', loading: 'lazy' }), h('span', { class: 'name' }, r.name), h('span', { class: 'size' }, size(r.blob.size)),
         h('a', { class: res.length === 1 ? 'btn main' : 'btn', href: url, download: r.name, 'aria-label': `Download ${r.name}` }, 'Download'),
         /^(audio|video)\//.test(r.blob.type) && h(r.blob.type.split('/')[0], { controls: true, src: url, preload: 'metadata', 'aria-label': `Preview of ${r.name}` }),
+        r.pictures && h('div', { class: 'pictures' }, r.pictures.map(([t, b]) => { const u = URL.createObjectURL(b); urls.push(u); return h('figure', {}, h('img', { src: u, alt: t }), h('figcaption', {}, t)); })),
         r.text !== undefined && h('div', { class: 'preview' }, field(`Text of ${r.name}`, h('textarea', { readOnly: true, rows: 8, value: r.text.slice(0, 200000) })), copyButton(() => r.text, 'Copy text')));
     })));
     out.hidden = false; st.set(['Done.', ...remarks].join(' '));

@@ -1,5 +1,6 @@
 // Reads CAD drawings and turns them into a flat list of lines and text, seen from above, ready for SVG or PDF.
 import * as A from '../../vendor/acad-ts/acad-ts.mjs';
+import { round3 } from './sketch.js';
 
 const CAP = 0.716; // height of a capital letter compared with the font size
 const MM = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 7: 1e6, 10: 914.4, 14: 100 };
@@ -319,4 +320,26 @@ function roundOne(v) { // a closed ring of arcs around one centre is a circle
     if (!c) c = a; else if (Math.hypot(a[0] - c[0], a[1] - c[1]) > c[2] * 0.01 || Math.abs(a[2] - c[2]) > c[2] * 0.01) return null;
   }
   return Math.abs(Math.abs(turn) - 2 * Math.PI) < 0.05 ? c : null;
+}
+
+// A traced hand sketch (see sketch.js) as a drawing: real lines, circles, arcs and splines
+export function buildSketch(shapes, unit) {
+  const doc = new A.CadDocument(A.ACadVersion.AC1024); doc.header.insUnits = unit; const layers = {}, P = ([x, y]) => new A.XYZ(x, y, 0);
+  const put = (e, name) => { if (!layers[name]) { layers[name] = new A.Layer(name); doc.layers.add(layers[name]); } e.layer = layers[name]; e.color = A.Color.byLayer; doc.modelSpace.entities.add(e); };
+  const spline = (c) => { // Bézier pieces joined into one cubic spline
+    const e = new A.Spline(), n = c.length; e.degree = 3; e.controlPoints = [P(c[0][0]), ...c.flatMap((z) => z.slice(1).map(P))]; e.weights = e.controlPoints.map(() => 1);
+    e.knots = [0, 0, 0, 0, ...Array.from({ length: n - 1 }, (_, i) => [i + 1, i + 1, i + 1]).flat(), n, n, n, n]; e.flags = A.SplineFlags.Planar; return e;
+  };
+  for (const s of shapes) {
+    if (s.line) put(new A.Line(P(s.line[0]), P(s.line[1])), 'Lines');
+    else if (s.circle) { const e = new A.Circle(); e.center = P(s.circle.c); e.radius = s.circle.r; put(e, 'Circles and arcs'); } else if (s.arc) {
+      const a = round3(s.arc); if (!a) { put(new A.Line(P(s.arc[0]), P(s.arc[2])), 'Lines'); continue; }
+      const e = new A.Arc(), up = (t) => ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); e.center = P(a.c); e.radius = a.r; [e.startAngle, e.endAngle] = (a.s > 0 ? [a.a, a.b] : [a.b, a.a]).map(up); put(e, 'Circles and arcs'); // arcs always run anticlockwise
+    } else if (s.solid) {
+      const e = new A.Hatch(); e.isSolid = true; e.pattern = A.HatchPattern.solid;
+      for (const c of s.solid) { const b = new A.HatchBoundaryPathPolyline(); b.isClosed = true; b.vertices = c.flatMap((z) => { const L = Math.hypot(z[3][0] - z[0][0], z[3][1] - z[0][1]), bow = Math.max(...[1, 2].map((i) => Math.abs((z[3][0] - z[0][0]) * (z[0][1] - z[i][1]) - (z[0][0] - z[i][0]) * (z[3][1] - z[0][1])) / (L || 1))), n = L && bow < L * 0.004 ? 1 : 10; return Array.from({ length: n }, (_, i) => { const t = i / n, u = 1 - t; return new A.XYZ(...[0, 1].map((k) => u * u * u * z[0][k] + 3 * u * u * t * z[1][k] + 3 * u * t * t * z[2][k] + t * t * t * z[3][k]), 0); }); }); e.paths.push(new A.HatchBoundaryPath([b])); }
+      put(e, 'Black areas'); for (const c of s.solid) put(spline(c), 'Outlines');
+    } else put(spline(s.curve), s.mark ? 'Small marks' : 'Curves');
+  }
+  return doc;
 }

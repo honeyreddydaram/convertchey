@@ -140,3 +140,16 @@ test('sizes next to a person', async () => {
   assert.equal(S.sizeText(1.8034, 'ft'), '5 ft 11 in'); assert.equal(S.sizeText(0.3048, 'ft'), '1 ft'); assert.equal(S.sizeText(1.7, 'ft', true), '5 ft 7 in'); assert.equal(S.otherSystem(2.5, 'cm'), '8 ft 2.4 in');
   assert.match(S.describe(2.55, 0, 1.7), /1\.5 times as tall/); assert.match(S.describe(0.5, 0, 1.7), /knee/); assert.match(S.describe(0, 17, 1.7), /10 people/); assert.equal(S.nearest(11), 'bus');
 });
+
+test('hand sketches become exact drawings', async () => {
+  const { trace, place } = await import('../js/lib/sketch.js'), { enginePlan, paper } = await import('./sketch-maker.mjs');
+  for (const [seed, tilt, dark] of [[7, 0.05, 0.2], [99, -0.08, 0.2], [5, 0.02, 0.8]]) {
+    const d = place(trace({ ...enginePlan({ seed }).photo(tilt, dark), mode: 'engineer' }).shapes, 1000), of = (k) => d.shapes.filter((s) => s[k]), near = (a, b, t, what) => assert.ok(Math.abs(a - b) < t, `${what}: ${a} is not ${b}`);
+    assert.deepEqual([of('line').length, of('arc').length, of('circle').length, d.shapes.length], [9, 2, 2, 13]);
+    const c = of('circle').map((s) => s.circle.r).sort((a, b) => a - b); near(c[0], 60, 2, 'small circle'); near(c[1], 120, 2, 'large circle'); near(d.h, 700, 6, 'height');
+    const flat = of('line').filter(({ line: [a, b] }) => Math.abs(a[0] - b[0]) < 1e-3 || Math.abs(a[1] - b[1]) < 1e-3).length; assert.equal(flat, 8, 'level and upright lines are exact');
+    const ends = [...of('line').map((s) => s.line), ...of('arc').map((s) => [s.arc[0], s.arc[2]])].flat(); assert.equal(ends.filter((p) => ends.filter((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-3).length === 2).length, 18, 'corners are closed');
+  }
+  const p = paper(900, 700); p.fill((x, y) => Math.hypot(x - 450, y - 350) < 250 && Math.hypot(x - 450, y - 350) > 120); const s = trace({ ...p.photo(), mode: 'solid' }).shapes; assert.equal(s.length, 1); assert.equal(s[0].solid.length, 2);
+  assert.throws(() => trace({ ...paper(600, 400).photo(), mode: 'engineer' }), /No drawing was found/);
+});

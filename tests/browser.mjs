@@ -125,6 +125,13 @@ await expect('PDF to DWG keeps circles, colours and the 1:100 scale', 'pdf-to-dw
 await expect('PDF to DXF', 'pdf-to-dwg?to=dxf', 'plan.pdf', (r) => drawing(r, 'dxf').names.includes('Circle'));
 await expect('a damaged drawing is explained', 'cad', 'broken.dwg', (r) => /could not be opened|damaged/.test(r.err));
 await expect('a scanned PDF is explained', 'pdf-to-dwg', 'scan.pdf', (r) => /picture or a scan/.test(r.err));
+const kinds = (r, kind) => drawing(r, kind).all.reduce((o, e) => { const n = e.constructor.name; o[n] = (o[n] || 0) + 1; return o; }, {}), same = (o, w) => Object.entries(w).every(([k, n]) => o[k] === n);
+for (const [to, v] of [['dwg', '2010'], ['dwg', '2000'], ['dxf', '2018']]) await expect(`hand sketch to ${to.toUpperCase()} ${v}`, `sketch?to=${to}`, 'sketch.jpg', (r) => { const { all, d } = drawing(r, to), c = all.filter((e) => e.constructor.name === 'Circle').map((e) => e.radius).sort((a, b) => a - b), a = all.filter((e) => e.constructor.name === 'Arc'); return same(kinds(r, to), { Line: 9, Arc: 2, Circle: 2 }) && d.header.insUnits === 5 && Math.abs(c[1] - 30) < 0.5 && Math.abs(c[0] - 15) < 0.5 && a.every((e) => Math.abs(((e.endAngle - e.startAngle + 4 * Math.PI) % (2 * Math.PI)) - Math.PI) < 0.01) && /9 lines, 2 arcs, 2 circles/.test(r.remark); }, async (p) => { await p.getByLabel('Longest side').fill('250'); await p.getByLabel('Unit', { exact: true }).selectOption('5'); await opt('AutoCAD version', v)(p); });
+await expect('hand sketch as flowing lines to DWG', 'sketch?kind=art', 'sketch.jpg', (r) => { const { all, flat } = drawing(r, 'dwg'); return all.length > 4 && all.every((e) => e.constructor.name === 'Spline') && Math.abs(Math.max(flat.box[2] - flat.box[0], flat.box[3] - flat.box[1]) - 200) < 1; });
+for (const to of ['dwg', 'dxf']) await expect(`illusion art to ${to.toUpperCase()}`, `sketch?kind=solid&to=${to}`, 'illusion.jpg', (r) => { const n = kinds(r, to); return n.Hatch === 1 && n.Spline === 2; });
+await expect('illusion art to SVG in real size', 'sketch?kind=solid&to=svg', 'illusion.jpg', (r) => /width="[\d.]+mm"/.test(r.out[0].b) && /fill="#000"/.test(r.out[0].b));
+await expect('a scanned PDF as a sketch', 'sketch?kind=art', 'scan.pdf', (r) => r.out.length === 1 || /No drawing/.test(r.err));
+await expect('a picture without a drawing is explained', 'sketch', 'broken.jpg', (r) => /could not be opened/.test(r.err));
 await expect('make a ZIP', 'zip', ['photo.jpg', 'doc.pdf'], one('PK'));
 await expect('open a ZIP', 'zip?from=zip', 'files.zip', (r) => r.out.length === 2);
 await expect('WAV to MP3', 'audio?to=mp3', 'tone.wav', (r) => r.out[0].b[0] === 0xff || magic(r.out[0].b, 'ID3'));

@@ -1,17 +1,17 @@
 import { fileTool, notes, baseName, ext } from '../ui.js';
-import { encode, openImage, toCanvas } from '../lib/imagefile.js';
+import { encode, openImage, toCanvas, dims } from '../lib/imagefile.js';
 import { openPdf, pageList } from './files.js';
 import { parseNumber } from '../lib/numbers.js';
 
 const TYPES = { svg: 'image/svg+xml', pdf: 'application/pdf', dwg: 'application/acad', dxf: 'application/dxf' };
-export function work(job, signal) {
+export function work(job, signal, tell) {
   return new Promise((ok, no) => {
     const w = new Worker(new URL('../lib/cad-worker.js', import.meta.url), { type: 'module' });
     const end = (f, x) => { w.terminate(); f(x); };
     signal.addEventListener('abort', () => end(no, new DOMException('', 'AbortError')));
-    w.onmessage = ({ data }) => (data.error ? end(no, new Error(data.error)) : end(ok, data));
+    w.onmessage = ({ data }) => (data.at ? tell?.(data.at, data.text) : data.error ? end(no, new Error(data.error)) : end(ok, data));
     w.onerror = () => end(no, new Error('Part of this converter could not be loaded. Check your internet connection, or update your browser, and try again.'));
-    w.postMessage(job, job.buffer ? [job.buffer] : job.old ? [job.old.buffer, job.new.buffer] : []);
+    w.postMessage(job, job.buffer ? [job.buffer] : job.sketch ? [job.sketch.gray.buffer] : job.old ? [job.old.buffer, job.new.buffer] : []);
   });
 }
 const RELEASE = { id: 'release', label: 'AutoCAD version', type: 'select', value: '2010', options: [['2018', '2018 or newer'], ['2013', '2013'], ['2010', '2010 (suits most)'], ['2004', '2004'], ['2000', '2000 (oldest)']], show: (v) => /dwg|dxf/.test(v.to) };
@@ -123,13 +123,42 @@ export function pdfToCad(root, tool, params) {
           x += r.width * 1.05; // pages are placed side by side
         }
       } finally { doc.loadingTask.destroy(); }
-      if (!lines) throw new Error(images ? 'This PDF holds a picture or a scan, not real lines, so there is nothing to turn into a drawing. A picture has to be traced in a CAD program.' : 'There are no lines or shapes on these pages.');
+      if (!lines) throw new Error(images ? 'This PDF holds a picture or a scan, not real lines, so there is nothing to turn into a drawing. For a scan of a drawing, use “Hand sketch to DWG or DXF” on this site.' : 'There are no lines or shapes on these pages.');
       if (images) note('Pictures in the PDF were left out.');
       progress(0.8, 'Writing the drawing…');
       const r = await work({ shapes, unit: +v.unit, to: v.to, release: v.release }, signal); r.notes.forEach(note);
       return [{ name: `${baseName(f.name)}.${v.to}`, blob: new Blob([r.out], { type: TYPES[v.to] }) }];
     },
   }, params);
-  root.append(notes('You get lines, arcs, circles, filled areas and text that you can edit, on layers named Lines, Fills and Text. Text loses its colour.', 'A PDF does not store the original layers, blocks or dimensions, so those can’t be brought back.', 'Scanned drawings and photos don’t work.', 'Measure something you know the size of before you use the drawing. If it is wrong, change the scale.'));
+  root.append(notes('You get lines, arcs, circles, filled areas and text that you can edit, on layers named Lines, Fills and Text. Text loses its colour.', 'A PDF does not store the original layers, blocks or dimensions, so those can’t be brought back.', 'For scans and photos of drawings, use “Hand sketch to DWG or DXF”.', 'Measure something you know the size of before you use the drawing. If it is wrong, change the scale.'));
+  return off;
+}
+
+/* ---------- Hand sketch to DWG or DXF ---------- */
+export function sketch(root, tool, params) {
+  const art = (v) => v.kind !== 'engineer';
+  const off = fileTool(root, {
+    accept: 'image/*,.heic,.heif,.pdf', exts: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'avif', 'gif', 'bmp', 'svg', 'pdf'], mime: /^image\/|pdf$/, what: 'A photo or scan of your sketch.', action: 'Make the drawing',
+    options: [
+      { id: 'kind', label: 'What did you draw?', type: 'select', value: 'engineer', options: [['engineer', 'Engineering drawing'], ['art', 'Art: flowing lines'], ['solid', 'Art: solid black shapes']] },
+      { id: 'to', label: 'Change to', type: 'select', value: 'dwg', options: [['dwg', 'DWG'], ['dxf', 'DXF'], ['svg', 'SVG']] },
+      { id: 'pen', label: 'Lines in the picture', type: 'select', value: 'normal', options: [['normal', 'Normal pen or pencil'], ['faint', 'Faint pencil'], ['dark', 'Only the darkest lines']] },
+      { id: 'calm', label: 'Smoothing', type: 'select', value: 'more', options: [['keep', 'Little, keep it hand-drawn'], ['more', 'Medium'], ['most', 'Strong']], show: art },
+      { id: 'width', label: 'Longest side of the drawing', mode: 'decimal', value: '200', hint: 'Its real size, so the drawing has the right scale' },
+      { id: 'unit', label: 'Unit', type: 'select', value: '4', options: [['4', 'Millimetres'], ['5', 'Centimetres'], ['6', 'Metres'], ['1', 'Inches'], ['2', 'Feet']] }, RELEASE],
+    async run([f], v, { progress, signal, note }) {
+      const width = parseNumber(v.width || '200'); if (!(width > 0)) throw new Error('Enter the longest side as a number, such as 200.');
+      progress(0.03, 'Opening the picture…'); let img;
+      if (ext(f.name) === 'pdf' || /pdf$/.test(f.type)) {
+        const doc = await openPdf(f, signal); try { const p = await doc.getPage(1), one = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 2000 / Math.max(one.width, one.height) }); img = Object.assign(document.createElement('canvas'), { width: Math.ceil(vp.width), height: Math.ceil(vp.height) }); await p.render({ canvas: img, viewport: vp, background: '#fff' }).promise; if (doc.numPages > 1) note('Only the first page was used.'); } finally { doc.loadingTask.destroy(); }
+      } else img = await openImage(f);
+      const [w0, h0] = dims(img), k = Math.min(1, 2000 / Math.max(w0, h0)); if (Math.max(w0, h0) < 300) note('This picture is very small. A larger one gives a better drawing.');
+      const c = toCanvas(img, { width: w0 * k, height: h0 * k, fill: '#fff' }), { width: w, height: h } = c, px = c.getContext('2d').getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h);
+      for (let i = 0; i < gray.length; i++) gray[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+      if (signal.aborted) return []; const r = await work({ sketch: { gray, w, h, mode: v.kind, pen: v.pen, calm: v.calm }, width, unit: +v.unit, to: v.to, release: v.release }, signal, progress); r.notes.forEach(note);
+      return [{ name: `${baseName(f.name)}.${v.to}`, blob: new Blob([r.out], { type: TYPES[v.to] }), pictures: [['Your sketch', await encode(c, 'jpg', 0.85)], ['The new drawing', new Blob([r.preview], { type: TYPES.svg })]] }];
+    },
+  }, params);
+  root.append(notes('Best results: a dark pen on plain white paper, good light, and the phone held straight above the paper.', 'Engineering straightens the paper, makes nearly level and upright lines exact, joins corners and turns round shapes into true circles and arcs.', 'Art keeps your curves as smooth splines. For optical illusions with filled black areas, choose “Art: solid black shapes”.', 'Handwriting and numbers become lines, not text, on a layer named Small marks. You can switch that layer off.', 'Measure the drawing before you use it for real work. A hand sketch is never exact.'));
   return off;
 }
