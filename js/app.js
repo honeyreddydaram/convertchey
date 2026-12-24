@@ -11,33 +11,49 @@ const recentKey = 'converter-recent';
 const recent = () => { try { return (JSON.parse(localStorage.getItem(recentKey)) || []).map(toolById).filter(Boolean); } catch { return []; } };
 const remember = (id) => { try { localStorage.setItem(recentKey, JSON.stringify([id, ...recent().map((t) => t.id).filter((x) => x !== id)].slice(0, 6))); } catch { /* storage is off */ } };
 
-/* The ruler across the front page: inches above, centimetres below, one pointer. */
+/* The ruler across the front page: inches above, centimetres below, one pointer.
+   It is longer than the screen. Holding the pointer near an edge slides the ruler along. */
 function ruler() {
-  const NSVG = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NSVG, 'svg'); svg.setAttribute('aria-hidden', 'true');
+  const MAX = 200, PAD = 20, EDGE = 56, H = 168, FASTEST = 1800; // cm, px, px, px, px per second
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('aria-hidden', 'true');
   const tag = h('output', { class: 'tag' }), needle = h('div', { class: 'needle', 'aria-hidden': 'true' });
-  const slider = h('input', { type: 'range', min: 0, max: 30, step: 0.1, value: 10, 'aria-label': 'Compare centimetres and inches', oninput: () => move() });
+  const slider = h('input', { type: 'range', min: 0, max: MAX, step: 0.1, value: 10, 'aria-label': 'Compare centimetres and inches', oninput: () => { reveal(); show(); } });
   const el = h('div', { class: 'ruler' }, svg, needle, tag, slider);
-  let k = 40;
-  function move() {
-    const cm = +slider.value, inch = cm / 2.54, text = `${cm.toFixed(1)} cm = ${inch.toFixed(2)} in`;
+  let k = 40, W = 0, off = 0, held = null, frame = 0, last = 0;
+  const pan = (to) => { off = Math.min(Math.max(0, to), Math.max(0, MAX * k + 2 * PAD - W)); };
+  const reveal = () => { const x = PAD + slider.value * k; if (x - off < EDGE) pan(x - EDGE); else if (x - off > W - EDGE) pan(x - W + EDGE); };
+  function show() {
+    const cm = +slider.value, text = `${cm.toFixed(1)} cm = ${(cm / 2.54).toFixed(2)} in`, x = PAD + cm * k - off;
     tag.textContent = text; slider.setAttribute('aria-valuetext', text);
-    const x = 20 + cm * k, W = el.clientWidth;
+    svg.style.transform = `translateX(${-off}px)`;
     needle.style.transform = `translateX(${x}px)`;
     tag.style.transform = `translateX(${Math.min(Math.max(x - tag.offsetWidth / 2, 8), W - tag.offsetWidth - 8)}px)`;
   }
   function draw() {
-    const W = el.clientWidth; if (!W) return;
-    k = Math.max(34, Math.min(46, W / 28)); const n = Math.floor((W - 40) / k), H = 168;
+    if (!el.clientWidth) return;
+    W = el.clientWidth; k = Math.max(34, Math.min(46, W / 28));
     let d = '', t = '';
-    for (let i = 0; i <= n * 10; i++) { const x = (20 + i * k / 10).toFixed(1), l = i % 10 ? (i % 5 ? 14 : 22) : 34; d += `M${x} ${H}v${-l}`; if (i % 10 === 0) t += `<text x="${x}" y="${H - 42}">${i / 10}</text>`; }
+    for (let i = 0; i <= MAX * 10; i++) { const x = (PAD + i * k / 10).toFixed(1), l = i % 10 ? (i % 5 ? 14 : 22) : 34; d += `M${x} ${H}v${-l}`; if (i % 10 === 0) t += `<text${i >= 1000 && k < 42 ? ' class="tight"' : ''} x="${x}" y="${H - 42}">${i / 10}</text>`; }
     const s = k * 2.54 / 16;
-    for (let i = 0; 20 + i * s <= W - 20; i++) { const x = (20 + i * s).toFixed(1), l = i % 16 ? (i % 8 ? (i % 4 ? 10 : 16) : 24) : 36; d += `M${x} 0v${l}`; if (i % 16 === 0) t += `<text class="inch" x="${x}" y="60">${i / 16}</text>`; }
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<path d="${d}"/>${t}`;
-    slider.max = n; slider.style.width = `${n * k + 32}px`; move();
+    for (let i = 0; i * s <= MAX * k; i++) { const x = (PAD + i * s).toFixed(1), l = i % 16 ? (i % 8 ? (i % 4 ? 10 : 16) : 24) : 36; d += `M${x} 0v${l}`; if (i % 16 === 0) t += `<text class="inch" x="${x}" y="60">${i / 16}</text>`; }
+    svg.setAttribute('viewBox', `0 0 ${MAX * k + 2 * PAD} ${H}`); svg.style.width = `${MAX * k + 2 * PAD}px`; svg.innerHTML = `<path d="${d}"/>${t}`;
+    pan(off); reveal(); show();
   }
+  const follow = () => { slider.value = (held + off - PAD) / k; show(); };
+  function slide(now) { // runs only while the pointer is held
+    const dt = Math.min(0.05, (now - last) / 1000), left = EDGE - held, right = held - (W - EDGE); last = now;
+    const push = right > 0 ? right : left > 0 ? -left : 0;
+    if (push) { pan(off + Math.max(-1, Math.min(1, push / EDGE)) * FASTEST * dt); follow(); }
+    frame = requestAnimationFrame(slide);
+  }
+  const at = (e) => { held = Math.min(Math.max(0, e.clientX - el.getBoundingClientRect().left), W); };
+  const drop = () => { held = null; cancelAnimationFrame(frame); };
+  el.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); drop(); el.classList.add('byhand'); el.setPointerCapture(e.pointerId); slider.focus({ preventScroll: true }); at(e); follow(); last = performance.now(); frame = requestAnimationFrame(slide); });
+  el.addEventListener('pointermove', (e) => { if (held !== null) { at(e); follow(); } });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, drop);
+  slider.addEventListener('keydown', () => el.classList.remove('byhand')); // the focus frame is for keyboard use
   const ro = new ResizeObserver(draw); ro.observe(el); document.fonts?.ready.then(draw);
-  return [el, () => ro.disconnect()];
+  return [el, () => { ro.disconnect(); drop(); }];
 }
 
 function directory() {

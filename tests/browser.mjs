@@ -110,6 +110,15 @@ check(await p.locator('.num').nth(1).inputValue() === '37.77777778' && await p.e
 await p.locator('.num').nth(1).fill('0'); check(await p.locator('.num').nth(0).inputValue() === '32', 'typing in the second box works backwards');
 await p.locator('.num').nth(0).fill('-1000'); check(/absolute zero/.test(await p.locator('.status').textContent()), 'impossible temperature is explained');
 await go(''); await p.getByLabel('What do you want to convert?').fill('pdf to word'); check(/^PDF to WORD/.test(await p.locator('.hits').textContent()), 'search: pdf to word');
+await go(''); { // the ruler: hold the pointer at an edge and it slides, up to 200 and back to 0
+  const r = await p.locator('.ruler').boundingBox(), val = async () => +(await p.locator('.ruler input').inputValue()), y = r.y + 80;
+  await p.mouse.move(r.x + 300, y); await p.mouse.down(); await p.mouse.move(r.x + r.width - 2, y, { steps: 5 }); const a = await val();
+  await p.waitForFunction(() => document.querySelector('.ruler input').value === '200' || +document.querySelector('.ruler input').value > 199.4, null, { timeout: 15000 }).catch(() => {}); const b = await val();
+  await p.mouse.move(r.x + r.width - 20, y); if (OUT) await p.screenshot({ path: `${OUT}/ruler.png` }); const top = await val();
+  await p.mouse.move(r.x + 20, y); await p.waitForFunction(() => document.querySelector('.ruler input').value === '0', null, { timeout: 15000 }).catch(() => {}); const zero = await val(); await p.mouse.up(); await p.mouse.move(r.x + 400, y);
+  check(a < 40 && b > 199 && top === 200 && zero === 0 && await val() === 0, `ruler slides from 0 to 200 and back (${[a, b, top, zero]})`);
+  await p.locator('.ruler input').focus(); await p.keyboard.press('End'); const n = await p.locator('.needle').boundingBox(); check(await val() === 200 && n.x < r.x + r.width && n.x > r.x, 'ruler works with the keyboard and stays in view');
+}
 await go('currency?v=100&from=USD&to=INR'); check(await p.locator('.pair .num').nth(1).inputValue() === '8000', 'currency (with made-up rates)');
 await go('data-format?from=json&to=xml'); check(/<name>Asha<\/name>/.test(await p.locator('textarea').nth(1).inputValue()), 'JSON to XML');
 await p.getByRole('button', { name: 'Swap' }).click(); await p.waitForTimeout(200); check(/"name": "Asha"/.test(await p.locator('textarea').nth(1).inputValue()), 'XML back to JSON');
