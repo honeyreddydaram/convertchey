@@ -110,3 +110,25 @@ test('time zones and dates', () => {
   assert.equal(addToDate('2024-01-31', 1, 'months'), '2024-02-29');
   assert.equal(parseTimestamp('1767225600').ms, Date.UTC(2026, 0, 1)); assert.equal(parseTimestamp('1767225600000').unit, 'milliseconds');
 });
+
+test('what changed between two texts and tables', async () => {
+  const D = await import('../js/lib/diff.js');
+  assert.deepEqual(D.diff(['a', 'b', 'c'], ['a', 'x', 'c', 'd']), [['=', 0, 0], ['-', 1, -1], ['+', -1, 1], ['=', 2, 2], ['+', -1, 3]]);
+  assert.deepEqual(D.words('width 200 mm', 'width 250 mm'), [[['width ', false], ['200', true], [' mm', false]], [['width ', false], ['250', true], [' mm', false]]]);
+  const x = Array.from({ length: 20000 }, (_, i) => `line ${i % 7 ? i : ''}`), y = x.flatMap((l, i) => (i % 900 === 5 ? [] : i % 1100 === 8 ? [l, 'new'] : [l])), o = D.diff(x, y); // long files take another way
+  assert.deepEqual([o.filter((e) => e[0] === '-').length, o.filter((e) => e[0] === '+').length], [23, 19]);
+  assert.equal(D.diffLines(['a  b'], ['a b'], { spaces: true })[0].same.length, 1);
+  const t = D.diffTable([['id', 'name'], ['1', 'Tea'], ['2', 'Milk'], ['3', 'Rice']], [['id', 'unit', 'name'], ['1', 'g', 'Tea'], ['2', 'l', 'Milk 2%'], ['4', 'g', 'Dal']]);
+  assert.deepEqual(t.cols, [[0, 0], [-1, 1], [1, 2]]); assert.deepEqual(t.blocks[1].pairs, [[2, 2], [3, -1], [-1, 3]]);
+});
+
+test('what changed between two drawings', async () => {
+  const A = await import('../vendor/acad-ts/acad-ts.mjs'), { compareDrawings } = await import('../js/lib/cad-diff.js');
+  const make = (list, x = 0) => { const d = new A.CadDocument(); for (const [a, b, c, e] of list) { const l = new A.Line(); l.startPoint = new A.XYZ(a + x, b, 0); l.endPoint = new A.XYZ(c + x, e, 0); d.modelSpace.entities.add(l); } return d; };
+  const plan = Array.from({ length: 12 }, (_, i) => [i * 10, i * i, 200 + i * 7, i * 31]), types = (r) => r.changes.map((c) => c.type);
+  assert.deepEqual(types(compareDrawings(make(plan), make(plan.map(([a, b, c, d]) => [c, d, a, b])))), []); // drawn the other way round
+  assert.deepEqual(types(compareDrawings(make(plan), make(plan.slice(1)))), ['old']);
+  assert.deepEqual(types(compareDrawings(make(plan), make([...plan, [500, 5, 600, 5]]))), ['new']);
+  assert.match(compareDrawings(make([[0, 0, 300, 0], [0, 9, 9, 9]]), make([[0, 0, 360, 0], [0, 9, 9, 9]])).changes[0].text, /length was 300, now 360/);
+  const r = compareDrawings(make(plan), make(plan.slice(1), 5000)); assert.deepEqual(types(r), ['old']); assert.match(r.notes[0], /moved by 5000, 0/);
+});

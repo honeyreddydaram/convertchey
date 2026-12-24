@@ -1,13 +1,13 @@
 // Opens every page in a real browser, checks accessibility and layout, and converts real files.
 // Needs: npm install, and Playwright with Chromium. Results are written to the folder in OUT, if set.
-// With no argument all four parts run side by side. To run one: node tests/browser.mjs light|dark|files|tools
+// With no argument all five parts run side by side. To run one: node tests/browser.mjs light|dark|files|tools|compare
 import { createRequire } from 'node:module';
 import { rm } from 'node:fs/promises';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { serve } from '../tools/serve.mjs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-const PARTS = ['light', 'dark', 'files', 'tools'], part = process.argv[2];
+const PARTS = ['light', 'dark', 'files', 'tools', 'compare'], part = process.argv[2];
 if (!part) {
   const codes = await Promise.all(PARTS.map((n) => new Promise((ok) => {
     let text = ''; const k = spawn(process.execPath, [fileURLToPath(import.meta.url), n]);
@@ -172,6 +172,50 @@ await go('word?to=pdf'); await p.evaluate(() => { window.printed = 0; new Mutati
 await p.locator('input[type=file]').setInputFiles(F('doc.docx')); await p.locator('.filetool .btn.main').click(); await p.waitForTimeout(2500); check(/Report title/.test(await p.evaluate(() => window.printed)), 'Word to PDF opens the print view');
 
 const off = await browser.newContext(), q = await off.newPage(); await q.goto(URL0); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForTimeout(500); await off.setOffline(true); await q.goto(URL0 + '#/length'); await q.reload(); await q.locator('.pair').waitFor({ timeout: 5000 }).then(() => check(true, 'works offline'), () => check(false, 'works offline'));
+}
+
+if (part === 'compare') {
+  const { unzipSync, zipSync, strToU8, strFromU8 } = await import('../vendor/fflate/browser.js'), lib = await import('../vendor/pdf-lib/pdf-lib.esm.min.js');
+  const edit = (name, file, f) => { const z = unzipSync(new Uint8Array(readFileSync(F(name)))); for (const k of Object.keys(z)) if (file.test(k)) z[k] = strToU8(f(strFromU8(z[k]))); return { name: `new-${name}`, mimeType: '', buffer: Buffer.from(zipSync(z)) }; };
+  const text = (name, t) => ({ name, mimeType: '', buffer: Buffer.from(t) });
+  async function pair(what, a, b, test, { width = 1280, act, before } = {}) {
+    const x = await context({ viewport: { width, height: 850 } }), p = await x.newPage(); watch(p, errs); await p.goto(`${URL0}#/compare`); await p.locator('.compare').waitFor();
+    for (const [i, f] of [a, b].entries()) await p.locator('input[type=file]').nth(i).setInputFiles(typeof f === 'string' ? F(f) : f);
+    await before?.(p); await p.getByRole('button', { name: 'Compare', exact: true }).click(); await p.waitForFunction(() => document.querySelector('.results:not([hidden])') || document.querySelector('.compare .status.bad'), null, { timeout: 40000 });
+    const r = { p, err: (await p.locator('.compare .status.bad').allTextContents())[0], title: (await p.locator('.results h2').allTextContents())[0], facts: (await p.locator('.facts').allTextContents()).join(), all: (await p.locator('.results').textContent()), list: await p.locator('.changes button').allTextContents() }; let ok = false, why = '';
+    try { ok = await test(r); await act?.(p); } catch (e) { why = e.message.split('\n')[0]; ok = false; }
+    if (!r.err) { await p.evaluate(readFileSync(axe, 'utf8') + ';0'); const v = await p.evaluate(async () => ({ v: (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((q) => `${q.id}: ${q.nodes[0].target} ${q.nodes[0].failureSummary.slice(0, 160)}`), wide: document.documentElement.scrollWidth - innerWidth })); if (v.v.length || v.wide > 0) { ok = false; why += JSON.stringify(v); } }
+    if (OUT) await p.screenshot({ path: `${OUT}/compare-${what.replace(/\W+/g, '-')}.png`, fullPage: true });
+    check(ok && !/undefined|\[object|NaN/.test(r.all), `compare: ${what}${ok ? '' : ` ${why} ${JSON.stringify([r.err, r.title, r.facts, r.list])}`}`); await x.close();
+  }
+  const pdf = await lib.PDFDocument.load(readFileSync(F('doc.pdf'))), cover = pdf.insertPage(0, [400, 500]); cover.drawText('A new first page', { x: 40, y: 300 }); pdf.getPage(1).drawRectangle({ x: 300, y: 100, width: 60, height: 40 }); const pdf2 = text('new.pdf', await pdf.save());
+  const six = (r) => r.title === '6 changes' && /1 added, 1 removed, 4 changed/.test(r.facts) && ['Added.*length 50 m, layer Walls', 'Removed.*length 100 m', 'Block “DOOR”: moved by 10, 0', 'was “Plan Überblick”, now “Plan Überblick B”', 'radius was 20, now 25', 'colour or line style'].every((t) => r.list.some((l) => new RegExp(t).test(l)));
+  const jobs = [
+    ['two DWG drawings', 'plan.dwg', 'plan-new.dwg', six, { act: async (p) => {
+      await p.locator('.changes button').nth(3).click(); if (await p.locator('.changes [aria-current]').count() !== 1) throw new Error('not marked');
+      for (const n of ['Next change', 'Only changes', 'Old', 'New', 'All', 'Zoom in', 'Show all', 'Next change']) await p.getByRole('button', { name: n, exact: true }).click();
+      await p.locator('.stage').focus(); for (const k of ['ArrowLeft', '+', '-', '0']) await p.keyboard.press(k);
+      const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save as a picture' }).click()]); if (!magic(readFileSync(await d.path()), '\x89PNG')) throw new Error('no picture');
+      const [t] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save the list of changes' }).click()]); if (!/radius was 20, now 25/.test(readFileSync(await t.path()))) throw new Error('no list');
+    } }],
+    ['DXF with DWG on a phone', 'plan.dxf', 'plan-new.dwg', six, { width: 360 }],
+    ['DWG saved as DXF has no changes', 'plan.dwg', 'plan.dxf', (r) => r.title === 'No changes in the drawing'],
+    ['the same file twice', 'plan.dwg', 'plan.dwg', (r) => r.title === 'No changes' && /exactly the same/.test(r.facts)],
+    ['a drawing with a PDF is explained', 'plan.dwg', 'plan.pdf', (r) => /change this drawing to PDF/.test(r.err)],
+    ['a damaged drawing is explained', 'plan.dwg', 'broken.dwg', (r) => /^New drawing: /.test(r.err)],
+    ['old Word files are explained', text('a.doc', 'x'), 'doc.docx', (r) => /save it as \.docx/.test(r.err)],
+    ['PDF with a page put in front', 'doc.pdf', pdf2, (r) => /^2 of 2 pages changed/.test(r.title) && /1 changed place, 1 page added/.test(r.facts) && /A new first page/.test(r.all), { act: async (p) => { await p.getByRole('button', { name: 'Next changed page' }).click(); await p.locator('.legend').waitFor(); await p.getByRole('button', { name: 'Next change', exact: true }).click(); } }],
+    ['pictures', 'clear.png', 'photo.png', (r) => /place/.test(r.title)],
+    ['PowerPoint', 'deck.pptx', edit('deck.pptx', /slides\/slide1\.xml$/, (x) => x.replace('Annual report', 'Yearly report')), (r) => /^1 of 6 slides changed/.test(r.title) && /Yearly/.test(r.all)],
+    ['Word', 'doc.docx', edit('doc.docx', /word\/document\.xml$/, (x) => x.replace('Report title', 'Report heading')), async (r) => /^1 line added, 1 removed/.test(r.title) && (await r.p.locator('ins').allTextContents()).join() === 'heading'],
+    ['Word with PDF', 'doc.docx', 'doc.pdf', (r) => /two types of file/.test(r.facts)],
+    ['Excel', 'book.xlsx', edit('book.xlsx', /sheet1\.xml$|sharedStrings\.xml$/, (x) => x.replace('<v>1.5</v>', '<v>2.5</v>')), async (r) => r.title === '1 change' && (await r.p.locator('td.edit').allTextContents()).join() === '1.5 2.5'],
+    ['CSV on a phone', text('a.csv', 'id,name\n1,Tea\n2,Milk\n3,Rice'), text('b.csv', 'id,unit,name\n1,g,Tea\n2,l,Curd\n4,g,Dal'), (r) => r.title === '4 changes', { width: 360 }],
+    ['code, with folded lines', text('a.js', Array.from({ length: 60 }, (_, i) => `let v${i} = ${i};`).join('\n')), text('b.js', Array.from({ length: 60 }, (_, i) => (i === 30 ? 'let v30 = 99;' : `let v${i} = ${i};`)).join('\r\n')), async (r) => r.title === '1 line added, 1 removed' && (await r.p.locator('ins').allTextContents()).join() === '99', { act: async (p) => { await p.getByRole('button', { name: /unchanged lines/ }).first().click(); await p.getByRole('button', { name: 'One column' }).click(); } }],
+    ['spaces can be ignored', text('a.txt', 'one  two\n'), text('b.txt', 'one two \n'), (r) => r.title === 'No changes in the text', { before: (p) => p.getByLabel('Ignore spaces').check() }],
+    ['unknown files', 'files.zip', 'tone.wav', (r) => r.title === 'These files are different'],
+  ];
+  const next = async () => { for (let j; (j = jobs.shift());) await pair(...j).catch((e) => check(false, `compare: ${j[0]} ${e.message.split('\n')[0]}`)); }; await Promise.all([next(), next(), next()]);
 }
 check(!errs.length, `no console errors ${errs.slice(0, 5).join(' | ')}`);
 console.log(bad ? `\n${bad} failed` : '\nAll passed'); await browser.close(); server.close(); process.exit(bad ? 1 : 0);

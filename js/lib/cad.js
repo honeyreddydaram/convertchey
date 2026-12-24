@@ -84,7 +84,8 @@ function thin(s, tol) {
 }
 const special = (s) => s.replace(/%%c/gi, '⌀').replace(/%%d/gi, '°').replace(/%%p/gi, '±').replace(/%%[uok]/gi, '').replace(/%%(\d{3})/g, (_, n) => String.fromCharCode(n)).replace(/%%%/g, '%').replace(/\\U\+([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
 
-export function flatten(doc, { black = false } = {}) {
+// parts: an empty list to fill with what each object in the drawing became (used to compare drawings). Curves then keep all their points.
+export function flatten(doc, { black = false, parts } = {}) {
   const items = [], missing = {}; let box = [Infinity, Infinity, -Infinity, -Infinity], budget = 3e6;
   const grow = (x, y) => { if (!Number.isFinite(x + y)) return; if (x < box[0]) box[0] = x; if (y < box[1]) box[1] = y; if (x > box[2]) box[2] = x; if (y > box[3]) box[3] = y; };
 
@@ -224,12 +225,13 @@ export function flatten(doc, { black = false } = {}) {
   }
 
   const top = { layer: null, rgb: [0, 0, 0], w: 0, lt: null };
-  for (const e of doc.modelSpace.entities) one(I, e, top, 0);
+  const each = (list) => { for (const e of list) { const from = items.length; one(I, e, top, 0); if (parts && items.length > from) parts.push({ type: e.constructor.name, handle: e.handle, name: e.block?.name || '', layer: e.layer?.name || '0', from, to: items.length }); } };
+  each(doc.modelSpace.entities);
   let paper = false;
-  if (!items.length && doc.paperSpace) { paper = true; for (const e of doc.paperSpace.entities) one(I, e, top, 0); }
+  if (!items.length && doc.paperSpace) { paper = true; each(doc.paperSpace.entities); }
   if (!items.length) throw new Error('There is nothing to show in this drawing. It may be empty, or all its layers may be switched off.');
   if (box[0] > box[2]) throw new Error('This drawing has no size, so it can’t be shown.');
-  const tol = Math.max(box[2] - box[0], box[3] - box[1]) * 1e-5; for (const i of items) if (i.subs) i.subs = i.subs.map((q) => thin(q, tol));
+  const tol = Math.max(box[2] - box[0], box[3] - box[1]) * 1e-5; if (!parts) for (const i of items) if (i.subs) i.subs = i.subs.map((q) => thin(q, tol));
   return { items, box, missing, cut: budget < 0, paper, mm: MM[doc.header.insUnits] || 0 };
 }
 

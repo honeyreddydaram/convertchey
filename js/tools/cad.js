@@ -4,14 +4,14 @@ import { openPdf, pageList } from './files.js';
 import { parseNumber } from '../lib/numbers.js';
 
 const TYPES = { svg: 'image/svg+xml', pdf: 'application/pdf', dwg: 'application/acad', dxf: 'application/dxf' };
-function work(job, signal) {
+export function work(job, signal) {
   return new Promise((ok, no) => {
     const w = new Worker(new URL('../lib/cad-worker.js', import.meta.url), { type: 'module' });
     const end = (f, x) => { w.terminate(); f(x); };
     signal.addEventListener('abort', () => end(no, new DOMException('', 'AbortError')));
     w.onmessage = ({ data }) => (data.error ? end(no, new Error(data.error)) : end(ok, data));
     w.onerror = () => end(no, new Error('Part of this converter could not be loaded. Check your internet connection, or update your browser, and try again.'));
-    w.postMessage(job, job.buffer ? [job.buffer] : []);
+    w.postMessage(job, job.buffer ? [job.buffer] : job.old ? [job.old.buffer, job.new.buffer] : []);
   });
 }
 const RELEASE = { id: 'release', label: 'AutoCAD version', type: 'select', value: '2010', options: [['2018', '2018 or newer'], ['2013', '2013'], ['2010', '2010 (suits most)'], ['2004', '2004'], ['2000', '2000 (oldest)']], show: (v) => /dwg|dxf/.test(v.to) };

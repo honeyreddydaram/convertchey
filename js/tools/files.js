@@ -139,7 +139,7 @@ export function pdfToImages(root, tool, params) {
 }
 
 // Puts loose pieces of PDF text back into lines and paragraphs.
-function paragraphs(items) {
+export function paragraphs(items) {
   const lines = []; let cur = null;
   for (const it of items) {
     if (typeof it.str !== 'string') continue;
@@ -271,7 +271,7 @@ export function pdfWatermark(root, tool, params) {
 }
 
 /* ---------- Word, Markdown, HTML ---------- */
-function script(src, name) { // for libraries that are not modules
+export function script(src, name) { // for libraries that are not modules
   return window[name] ? Promise.resolve(window[name]) : new Promise((ok, no) => { const s = h('script', { src: new URL(src, import.meta.url).href, onload: () => ok(window[name]), onerror: () => no(new Error('Part of this converter could not be loaded. Check your internet connection and try again.')) }); document.head.append(s); });
 }
 const PRINT_NOTE = 'For PDF, your browser’s print window opens. Choose “Save as PDF” as the printer.';
@@ -308,7 +308,7 @@ export function markdown(root, tool, params) {
 }
 
 /* ---------- Excel and ZIP ---------- */
-const cell = (v) => { // Excel cells can hold formulas, links and styled text; keep what a reader sees
+export const cell = (v) => { // Excel cells can hold formulas, links and styled text; keep what a reader sees
   if (v === null || v === undefined) return '';
   if (v instanceof Date) { const s = v.toISOString(); return s.endsWith('T00:00:00.000Z') ? s.slice(0, 10) : s.replace('T', ' ').replace(/\.\d+Z$/, ''); }
   if (typeof v !== 'object') return v;
