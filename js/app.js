@@ -59,21 +59,21 @@ function ruler() {
 function directory() {
   const last = recent();
   return h('div', { class: 'directory' },
-    last.length > 0 && h('section', { class: 'recent' }, h('h2', {}, 'Used recently'), h('ul', {}, last.map((t) => h('li', {}, toolLink(t))))),
-    h('div', { class: 'cats' }, CATEGORIES.map((c) => h('section', {}, h('h2', {}, h('a', { href: `#/c/${c.id}` }, c.title)),
-      h('ul', {}, TOOLS.filter((t) => t.cat === c.id).map((t) => h('li', {}, toolLink(t))))))));
+    last.length > 0 && h('section', {}, h('h2', {}, 'Used recently'), h('ul', {}, last.map((t) => h('li', {}, toolLink(t))))),
+    CATEGORIES.map((c) => h('section', {}, h('h2', {}, h('a', { href: `#/c/${c.id}` }, c.title)),
+      h('ul', {}, TOOLS.filter((t) => t.cat === c.id).map((t) => h('li', {}, toolLink(t)))))));
 }
 
 function home(query = '') {
   const [rule, stop] = ruler();
   const box = h('input', { type: 'search', id: 'search', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', placeholder: '5 km to miles, HEIC to JPG', value: query, oninput: () => go() });
-  const answer = h('div', { class: 'quick' }), results = h('div', { class: 'band' });
-  const full = directory();
+  const answer = h('div', { class: 'quick' }), results = h('div');
+  const full = h('div', { class: 'row start' }, h('a', { class: 'btn main', href: '#/all' }, `Show all ${TOOLS.length} converters`), h('a', { class: 'btn', href: '#/compare' }, toolById('compare').title));
   function go() {
     const q = box.value.trim();
     try { history.replaceState(null, '', q ? `#/?q=${encodeURIComponent(q)}` : '#/'); } catch { /* not allowed here */ }
     answer.replaceChildren(); results.replaceChildren();
-    if (!q) { results.append(full); return; }
+    if (!q) { answer.append(full); return; }
     const a = quickAnswer(q), hits = search(q);
     if (a && !hits.length) hits.push({ tool: toolById(a.id), label: a.title, href: a.href });
     if (a) {
@@ -81,21 +81,24 @@ function home(query = '') {
     }
     const n = hits.length;
     if (n) results.append(h('h2', {}, `${n} converter${n === 1 ? '' : 's'} found`), h('ul', { class: 'hits' }, hits.map((x) => h('li', {}, h('a', { href: x.href }, x.label), h('p', {}, x.tool.desc)))));
-    else if (!a) results.append(h('h2', {}, `Nothing found for “${q}”`), h('p', {}, 'Try a file type such as PDF, a unit such as litres, or look through the full list.'), h('button', { type: 'button', class: 'btn', onclick: () => { box.value = ''; go(); box.focus(); } }, 'Show all converters'));
+    else if (!a) results.append(h('h2', {}, `Nothing found for “${q}”`), h('p', {}, 'Try a file type such as PDF, a unit such as litres, or look through the full list.'), h('a', { class: 'btn', href: '#/all' }, 'Show all converters'));
     sayLater(`${a && !a.money ? `${a.left} equals ${a.right}. ` : ''}${n || 'No'} converter${n === 1 ? '' : 's'} found.`);
   }
   const form = h('form', { role: 'search', onsubmit: (e) => { e.preventDefault(); const l = answer.querySelector('a') || results.querySelector('.hits a'); if (box.value.trim() && l) location.hash = l.getAttribute('href'); } },
-    h('label', { for: 'search' }, 'What do you want to convert?'), h('div', { class: 'searchrow' }, box, h('button', { type: 'submit', class: 'btn main' }, 'Go')));
-  main.append(h('div', { class: 'hero' }, h('div', { class: 'band' }, h('h1', { tabindex: '-1' }, 'Convert anything'), h('p', { class: 'lede' }, 'Files, units, money, time and text in one place. Free, with no sign-up.'), form, answer), rule), results);
+    h('label', { for: 'search', class: 'sr' }, 'What do you want to convert?'), h('div', { class: 'searchrow' }, box, h('button', { type: 'submit', class: 'btn main' }, 'Go')));
+  main.append(h('div', { class: 'hero' }, h('div', { class: 'band' }, h('h1', { tabindex: '-1' }, 'Convert anything'), form, answer, results), rule));
   go();
   return stop;
 }
 
-const crumbs = (...items) => h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('ol', {}, [['All converters', '#/'], ...items].map(([t, u]) => h('li', {}, h('a', { href: u }, t)))));
+const crumbs = (...items) => h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('ol', {}, [['Home', '#/'], ...(items[0] ? [['All converters', '#/all'], ...items.filter((x) => x.length)] : [])].map(([t, u]) => h('li', {}, h('a', { href: u }, t)))));
 const head = (title, desc, ...trail) => h('div', { class: 'top' }, h('div', { class: 'band' }, crumbs(...trail), h('h1', { tabindex: '-1' }, title), h('p', {}, desc)));
 
+function all() {
+  main.append(head('All converters', `${TOOLS.length} converters in ${CATEGORIES.length} groups. Choose one to open it.`), h('div', { class: 'band' }, directory()));
+}
 function category(c) {
-  main.append(head(c.title, c.desc), h('div', { class: 'band' }, h('ul', { class: 'hits' }, TOOLS.filter((t) => t.cat === c.id).map((t) => h('li', {}, toolLink(t), h('p', {}, t.desc))))));
+  main.append(head(c.title, c.desc, []), h('div', { class: 'band' }, h('ul', { class: 'hits' }, TOOLS.filter((t) => t.cat === c.id).map((t) => h('li', {}, toolLink(t), h('p', {}, t.desc))))));
 }
 
 async function tool(t, params, me) {
@@ -125,10 +128,10 @@ function route() {
   const cat = path.startsWith('c/') && CATEGORIES.find((c) => c.id === path.slice(2)), t = toolById(path);
   let title = NAME;
   if (!path) cleanup = home(params.get('q') || '');
-  else if (cat) { category(cat); title = `${cat.title} | ${NAME}`; } else if (t) { tool(t, params, me); title = `${t.title} converter | ${NAME}`.replace(/converter converter/i, 'converter'); } else {
+  else if (path === 'all') { all(); title = `All converters | ${NAME}`; } else if (cat) { category(cat); title = `${cat.title} | ${NAME}`; } else if (t) { tool(t, params, me); title = `${t.title} converter | ${NAME}`.replace(/converter converter/i, 'converter'); } else {
     main.append(head('Page not found', 'That converter does not exist, or the link has a mistake in it.'), h('div', { class: 'band' }, directory())); title = `Page not found | ${NAME}`;
   }
-  document.title = title;
+  document.title = title; document.body.classList.toggle('front', !path);
   const here = cat ? cat.id : t?.cat;
   document.querySelectorAll('#menu a').forEach((a) => (a.dataset.cat === here ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   menu(false);

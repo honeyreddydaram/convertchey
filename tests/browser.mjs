@@ -34,7 +34,7 @@ async function context(opts) {
 const watch = (p, errs) => { p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); };
 
 const { TOOLS, CATEGORIES } = await import('../js/registry.js');
-const pages = ['', '?q=5 km to miles', '?q=zzzz', 'nope', ...CATEGORIES.map((c) => 'c/' + c.id), ...TOOLS.map((t) => t.id)];
+const pages = ['', '?q=5 km to miles', '?q=zzzz', 'nope', 'all', ...CATEGORIES.map((c) => 'c/' + c.id), ...TOOLS.map((t) => t.id)];
 for (const [scheme, width] of [['light', 1280], ['dark', 360]].filter(([x]) => x === part)) {
   const c = await context({ colorScheme: scheme, viewport: { width, height: 800 } }), p = await c.newPage(), errs = []; watch(p, errs);
   const before = bad; await p.goto(URL0);
@@ -148,6 +148,7 @@ await p.keyboard.press('Enter'); await p.locator('.pair').waitFor();
 check(await p.locator('.num').nth(1).inputValue() === '37.77777778' && await p.evaluate(() => document.activeElement.tagName) === 'H1', 'Enter opens the converter filled in, focus on the heading');
 await p.locator('.num').nth(1).fill('0'); check(await p.locator('.num').nth(0).inputValue() === '32', 'typing in the second box works backwards');
 await p.locator('.num').nth(0).fill('-1000'); check(/absolute zero/.test(await p.locator('.status').textContent()), 'impossible temperature is explained');
+await go(''); await p.getByRole('link', { name: 'Show all' }).click(); await p.locator('.directory').waitFor(); check(await p.locator('.directory li').count() >= TOOLS.length && await p.evaluate(() => document.activeElement.tagName) === 'H1', 'the button on the front page opens the full list'); await p.goBack(); await p.locator('.ruler').waitFor(); check(await p.locator('.directory').count() === 0, 'the front page itself stays short'); await p.getByRole('link', { name: 'Compare two files' }).click(); await p.locator('.compare').waitFor(); check(true, 'Compare two files opens from the front page');
 await go(''); await p.getByLabel('What do you want to convert?').fill('pdf to word'); check(/^PDF to WORD/.test(await p.locator('.hits').textContent()), 'search: pdf to word');
 for (const [q, want] of [['watermark remover', 'Remove a PDF watermark'], ['pdf passcode remover', 'Remove a PDF password'], ['unlock pdf', 'Remove a PDF password']]) { await p.getByLabel('What do you want to convert?').fill(q); check((await p.locator('.hits a').allTextContents()).slice(0, 1).join() === want, `search: ${q} (${await p.locator('.hits a').allTextContents()})`); }
 await go(''); { // the ruler: hold the pointer at an edge and it slides, up to 200 and back to 0
