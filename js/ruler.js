@@ -79,13 +79,12 @@ export function ruler() {
 /* The heading on the front page: "Convert PDF to Word", then other pairs. Screen readers get one steady sentence. */
 const PAIRS = [['PDF', 'Word'], ['HEIC', 'JPG'], ['cm', 'inch'], ['MP4', 'MP3'], ['₹', '$'], ['DWG', 'PDF'], ['kg', 'lb']];
 export function heading() {
+  const net = navigator.connection; // a very slow connection gets the plain heading, the same one index.html shows while the page loads
+  if (net?.saveData || /2g/.test(net?.effectiveType)) return [h('h1', { tabindex: '-1' }, 'Convert anything'), () => {}];
   const side = (n, cls) => h('span', { class: `flip ${cls}` }, PAIRS.map((p) => h('span', {}, p[n]))), a = side(0, 'have'), b = side(1, 'want');
   const el = h('h1', { tabindex: '-1' }, h('span', { class: 'sr' }, 'Convert anything'), h('span', { class: 'pairs', 'aria-hidden': 'true' }, h('span', { class: 'verb' }, 'Convert'), h('span', { class: 'duo' }, a, h('span', {}, 'to'), b)));
   let i = 0, timer = 0;
   const show = () => { for (const s of [a, b]) [...s.children].forEach((c, n) => c.classList.toggle('on', n === i)); };
-  const play = (on) => { clearInterval(timer); timer = on ? setInterval(() => { i = (i + 1) % PAIRS.length; show(); }, 2600) : 0; };
-  const pause = h('button', { type: 'button', class: 'pause', onclick: () => { play(!timer); pause.textContent = timer ? 'Pause the heading' : 'Play the heading'; } }, 'Pause the heading');
-  show(); const moves = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (moves) { play(true); document.querySelector('footer .band').append(' ', pause); }
-  return [el, () => { play(false); pause.remove(); }];
+  show(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { i = (i + 1) % PAIRS.length; show(); }, 2600);
+  return [el, () => clearInterval(timer)];
 }
