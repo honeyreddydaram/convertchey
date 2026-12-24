@@ -76,11 +76,11 @@ export function imageToBase64(root, tool, params) {
 }
 
 /* ---------- PDF ---------- */
-export async function openPdf(file, signal) {
+export async function openPdf(file, signal, more) {
   const lib = await import('../../vendor/pdfjs/pdf.min.mjs');
   const at = (p) => new URL(`../../vendor/pdfjs/${p}`, import.meta.url).href;
   lib.GlobalWorkerOptions.workerSrc = at('pdf.worker.min.mjs');
-  const task = lib.getDocument({ data: await file.arrayBuffer(), cMapUrl: at('cmaps/'), cMapPacked: true, standardFontDataUrl: at('standard_fonts/'), wasmUrl: at('wasm/'), iccUrl: at('iccs/'), isEvalSupported: false });
+  const task = lib.getDocument({ data: await file.arrayBuffer(), cMapUrl: at('cmaps/'), cMapPacked: true, standardFontDataUrl: at('standard_fonts/'), wasmUrl: at('wasm/'), iccUrl: at('iccs/'), isEvalSupported: false, ...more });
   signal.addEventListener('abort', () => task.destroy());
   task.onPassword = (again, why) => {
     askPassword(file.name, why === 2).then((p) => (p === null ? task.destroy() : again(p)));

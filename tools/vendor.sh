@@ -40,3 +40,8 @@ grep -q 'writeVector(110, viewport' "$W" || { echo "The acad-ts fix no longer ap
 npx esbuild "$N/@node-projects/acad-ts/dist/index.js" --bundle --minify-whitespace --minify-syntax --keep-names --format=esm --platform=browser --legal-comments=inline --outfile=vendor/acad-ts/acad-ts.mjs
 cp "$N/@node-projects/acad-ts/LICENSE" vendor/acad-ts/
 echo "@node-projects/acad-ts $(node -p "JSON.parse(require('fs').readFileSync('$N/@node-projects/acad-ts/package.json')).version")  <-  dist/index.js, joined into one file with esbuild, with one fix (see tools/vendor.sh)" >> vendor/SOURCES.txt
+# pptx-renderer ships unminified, so it is made smaller here. It contains mtx-decompressor (MPL-2.0, source linked in its notices).
+mkdir -p vendor/pptx-renderer; R="$N/@aiden0z/pptx-renderer"
+npx esbuild "$R/dist/aiden0z-pptx-renderer.browser.es.js" --minify --format=esm --legal-comments=inline --outfile=vendor/pptx-renderer/pptx-renderer.mjs
+cp "$R/LICENSE" "$R/THIRD_PARTY_NOTICES.md" vendor/pptx-renderer/; cp -r "$R/licenses" vendor/pptx-renderer/
+echo "@aiden0z/pptx-renderer $(node -p "JSON.parse(require('fs').readFileSync('$R/package.json')).version")  <-  dist/aiden0z-pptx-renderer.browser.es.js, minified with esbuild" >> vendor/SOURCES.txt

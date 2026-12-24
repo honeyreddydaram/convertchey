@@ -9,7 +9,7 @@ everything runs inside the visitor's browser, and files are never uploaded.
 |---|---|
 | **Units** | Length, weight, temperature, area, volume, speed, time, data, internet speed, pressure, energy, power, fuel, force, torque, angle, frequency, density, cooking |
 | **Images** | JPG, PNG, WebP, HEIC, GIF, SVG, AVIF, BMP, ICO; resize and compress; images to PDF; Base64; colour codes |
-| **Documents** | PDF to images, Word or text; merge, split and rotate PDFs; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; DWG and DXF to PDF, SVG, PNG, DXF or DWG; PDF to DWG or DXF; ZIP |
+| **Documents** | PDF to images, Word or text; merge, split and rotate PDFs; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; DWG and DXF to PDF, SVG, PNG, DXF or DWG; PDF to DWG or DXF; PowerPoint to PDF or pictures; PDF to PowerPoint; ZIP |
 | **Audio and video** | MP3, WAV, M4A, OGG, FLAC; MP4, WebM, MOV, MKV; sound from video; video to GIF |
 | **Data files** | JSON, YAML, XML, CSV, TSV, Excel |
 | **Text and codes** | Letter case, Base64, URL, hex, binary, HTML entities, Morse, QR codes, hashes |
@@ -39,6 +39,8 @@ On GitHub's free plan the repository must be public for this. Any other host for
 - **PDF to Word** takes out the text and guesses headings and paragraphs. Pictures, columns and exact layout are lost. Scanned PDFs have no text to take out.
 - **DWG and DXF** to PDF, SVG or PNG shows the main drawing (model space) from above. Layout pages, 3D solids and attached pictures are left out. Drawings from before AutoCAD release 11 can't be opened.
 - **PDF to DWG** gives lines, arcs, fills and text. A PDF doesn't store layers, blocks or dimensions. Scans don't work.
+- **PowerPoint to PDF** draws each slide as a picture with searchable text on top. Fonts missing on the device are replaced; animations, video and notes are left out. Old `.ppt` files are not supported.
+- **PDF to PowerPoint** gives editable text boxes over a picture of everything else.
 - **Word to PDF** uses the browser's print window ("Save as PDF"). Fonts and page layout can differ from Word.
 - Old `.doc` and `.xls` files must first be saved as `.docx` and `.xlsx`.
 - **Audio and video** rely on what the browser can encode. The latest Chrome and Edge handle the most. Very large videos can run out of memory.
@@ -57,7 +59,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build step.
 - `js/lib/`: the conversion code
 - `js/tools/`: the pages
 - `js/ui.js`: shared parts, such as the file picker and the two-box text tool
-- `vendor/`: libraries with their licences, unmodified except `acad-ts` (joined into one file, with one fix described in `tools/vendor.sh`); versions are in `vendor/SOURCES.txt`. Update with `npm install && bash tools/vendor.sh`, then change `CACHE` in `sw.js`.
+- `vendor/`: libraries with their licences, unmodified except `acad-ts` (joined into one file, with one fix described in `tools/vendor.sh`) and `pptx-renderer` (minified); versions are in `vendor/SOURCES.txt`. Update with `npm install && bash tools/vendor.sh`, then change `CACHE` in `sw.js`.
 - If you change the import map in `index.html`, run `node tools/csp-hash.mjs`.
 
 ```bash

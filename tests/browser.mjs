@@ -2,6 +2,7 @@
 // Needs: npm install, and Playwright with Chromium. Results are written to the folder in OUT, if set.
 // With no argument all four parts run side by side. To run one: node tests/browser.mjs light|dark|files|tools
 import { createRequire } from 'node:module';
+import { rm } from 'node:fs/promises';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { serve } from '../tools/serve.mjs';
 import { spawn } from 'node:child_process';
@@ -86,6 +87,18 @@ await expect('Word to HTML', 'word?to=html', 'doc.docx', (r) => /<h1>Report titl
 await expect('Word to Markdown', 'word?to=md', 'doc.docx', (r) => /# Report title[\s\S]*\*\*bold\*\*[\s\S]*-\s+two[\s\S]*\| A \|/.test(r.out[0].b));
 await expect('Excel to CSV, one per sheet', 'excel', 'book.xlsx', (r) => r.out.length === 2 && r.out[0].b.toString().includes('007,"Zoë, ""Z""",2024-02-01,1.5'));
 await expect('Excel to JSON', 'excel?to=json', 'book.xlsx', (r) => JSON.parse(r.out[0].b)[0].id === '007');
+const { unzipSync, strFromU8 } = await import('../vendor/fflate/browser.js'), pdfjs = await import('../vendor/pdf-lib/pdf-lib.esm.min.js');
+const pagesOf = async (r) => (await pdfjs.PDFDocument.load(r.out[0].b)).getPageCount();
+const deck = await convert('ppt-to-pdf', 'deck.pptx'), all = await convert('ppt-to-pdf', 'deck.pptx', opt('Hidden slides', 'yes'));
+check(await pagesOf(deck) === 5 && /Hidden slides left out: 1/.test(deck.err || deck.remark), `PowerPoint to PDF leaves hidden slides out and says so (${deck.err || deck.remark})`); check(await pagesOf(all) === 6, 'hidden slides can be included');
+writeFileSync(new URL('./files/.deck.pdf', import.meta.url), deck.out[0].b);
+await expect('text of the slides can be read back from the PDF', 'pdf-to-word?to=txt', '.deck.pdf', (r) => { const t = r.out[0].b.toString(); return ['Annual report Überblick', 'words in it, more than fit', 'Ελληνικά 日本語 Привет', 'Cell 3,2', 'North'].every((x) => t.includes(x)) && !t.includes('Secret'); });
+await rm(new URL('./files/.deck.pdf', import.meta.url));
+await expect('PowerPoint to PNG', 'ppt-to-pdf?to=png', 'deck.pptx', (r) => r.out.length === 5 && r.out.every((o) => magic(o.b, '\x89PNG')));
+await expect('PDF to PowerPoint: text, bullets, fonts and colour', 'pdf-to-ppt', 'doc.pdf', (r) => { const z = unzipSync(new Uint8Array(r.out[0].b)), x = strFromU8(z['ppt/slides/slide1.xml']); return r.out[0].name === 'doc.pptx' && />Report title</.test(x) && (x.match(/<a:buChar/g) || []).length === 2 && / b="1"/.test(x) && !/val="000000"\/><\/a:solidFill>[^>]*>[^<]*<[^>]*>[^<]*<[^>]*>[^<]*<\/a:rPr><a:t>Report/.test(x); });
+await expect('PDF to PowerPoint, exact look', 'pdf-to-ppt', 'doc.pdf', (r) => { const z = unzipSync(new Uint8Array(r.out[0].b)); return !!z['ppt/media/image1.png'] && !strFromU8(z['ppt/slides/slide1.xml']).includes('<a:t>'); }, opt('Text', 'exact'));
+await expect('a scan to PowerPoint says it is only a picture', 'pdf-to-ppt', 'scan.pdf', (r) => /only a picture/.test(r.remark));
+await expect('an old .ppt is explained', 'ppt-to-pdf', 'old.ppt', (r) => /old PowerPoint format/.test(r.err));
 const { read, flatten } = await import('../js/lib/cad.js');
 const drawing = (r, kind) => { const b = r.out[0].b, d = read(new Uint8Array(b).buffer, kind); return { d, names: [...d.modelSpace.entities].map((e) => e.constructor.name), all: [...d.modelSpace.entities], flat: flatten(d) }; };
 const plan = (r, kind) => { const { names, all, flat } = drawing(r, kind), c = all.find((e) => e.constructor.name === 'Circle'); return names.length === 14 && c.radius === 20 && all.find((e) => e.constructor.name === 'TextEntity').value === 'Plan Überblick' && !flat.items.some((i) => i.layer === 'Hidden'); };
