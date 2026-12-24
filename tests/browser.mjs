@@ -160,6 +160,11 @@ await go(''); { // the ruler: hold the pointer at an edge and it slides, up to 2
   check(a < 40 && b > 199 && top === 200 && zero === 0 && await val() === 0, `ruler slides from 0 to 200 and back (${[a, b, top, zero]})`);
   await p.locator('.ruler input').focus(); await p.keyboard.press('End'); const n = await p.locator('.needle').boundingBox(); check(await val() === 200 && n.x < r.x + r.width && n.x > r.x, 'ruler works with the keyboard and stays in view');
 }
+{ await go(''); const y = async () => (await p.locator('h1').boundingBox()).y, a = await y(); await p.locator('#menu-btn').click(); check(await y() === a && await p.locator('#menu a').first().isVisible(), 'the menu opens without moving the page'); await p.mouse.click(300, 500); check(!await p.locator('#menu').isVisible(), 'a click outside closes the menu'); }
+await go('size?h=250&unit=cm'); check(/1\.5 times as tall/.test(await p.locator('.answer').textContent()) && await p.locator('.sizes svg svg').count() === 2, 'size next to a person');
+await p.getByLabel('Height', { exact: true }).fill('5 ft 7 in'); await p.getByLabel('Also show').selectOption('car'); check(/as tall as the person/.test(await p.locator('.answer').textContent()) && /Car/.test(await p.locator('.sizes').textContent()), 'feet and inches, and a chosen object');
+{ const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save as a picture' }).click()]); const b = readFileSync(await d.path()); check(magic(b, '\x89PNG') && b.length > 8000, 'size comparison saved as a picture'); if (OUT) writeFileSync(`${OUT}/size.png`, b); }
+await p.getByLabel('Height', { exact: true }).fill('abc'); check(/write a size/.test(await p.locator('.status').first().textContent()), 'a wrong size is explained');
 await go('currency?v=100&from=USD&to=INR'); check(await p.locator('.pair .num').nth(1).inputValue() === '8000', 'currency (with made-up rates)');
 await go('data-format?from=json&to=xml'); check(/<name>Asha<\/name>/.test(await p.locator('textarea').nth(1).inputValue()), 'JSON to XML');
 await p.getByRole('button', { name: 'Swap' }).click(); await p.waitForTimeout(200); check(/"name": "Asha"/.test(await p.locator('textarea').nth(1).inputValue()), 'XML back to JSON');

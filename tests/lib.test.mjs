@@ -132,3 +132,11 @@ test('what changed between two drawings', async () => {
   assert.match(compareDrawings(make([[0, 0, 300, 0], [0, 9, 9, 9]]), make([[0, 0, 360, 0], [0, 9, 9, 9]])).changes[0].text, /length was 300, now 360/);
   const r = compareDrawings(make(plan), make(plan.slice(1), 5000)); assert.deepEqual(types(r), ['old']); assert.match(r.notes[0], /moved by 5000, 0/);
 });
+
+test('sizes next to a person', async () => {
+  const S = await import('../js/lib/scene.js'), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  near(S.parseSize('5\'11"'), 1.8034); near(S.parseSize('5 ft 11 in'), 1.8034); near(S.parseSize('1.8 m'), 1.8); near(S.parseSize('1,8', 'm'), 1.8); near(S.parseSize('1,200', 'mm'), 1.2); near(S.parseSize('6', 'ft'), 1.8288);
+  for (const t of ['', 'abc', '5 kg', '-3']) assert.ok(Number.isNaN(S.parseSize(t)), t);
+  assert.equal(S.sizeText(1.8034, 'ft'), '5 ft 11 in'); assert.equal(S.sizeText(0.3048, 'ft'), '1 ft'); assert.equal(S.sizeText(1.7, 'ft', true), '5 ft 7 in'); assert.equal(S.otherSystem(2.5, 'cm'), '8 ft 2.4 in');
+  assert.match(S.describe(2.55, 0, 1.7), /1\.5 times as tall/); assert.match(S.describe(0.5, 0, 1.7), /knee/); assert.match(S.describe(0, 17, 1.7), /10 people/); assert.equal(S.nearest(11), 'bus');
+});

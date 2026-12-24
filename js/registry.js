@@ -31,6 +31,7 @@ const common = (u) => {
 };
 
 export const TOOLS = [
+  { id: 'size', cat: 'units', title: 'Size comparison', desc: 'Type a size in centimetres, feet or any other unit and see it next to a person, drawn to scale.', words: 'human person height scale reference visualise visualize compare how big tall long body cm feet inches metres', load: () => import('./tools/size.js') },
   ...Object.entries(UNITS).map(([id, u]) => ({
     id, cat: 'units', title: u.title, load: units,
     desc: `Convert ${common(u)} and more.`,

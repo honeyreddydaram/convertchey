@@ -27,10 +27,12 @@ a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}a:hove
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px clamp(16px,4vw,40px);border-bottom:1px solid var(--rule)}
 .logo{display:flex;align-items:center;gap:10px;font-size:21px;text-decoration:none;margin-right:auto;min-height:44px}.logo svg{flex:none}
 #menu ul,.directory ul,.side-nav ul,.hits,.files{list-style:none;margin:0;padding:0}
-#menu{order:3;width:100%;display:none}#menu.open{display:block}
-#menu a{display:flex;align-items:center;min-height:44px;padding-inline:10px;text-decoration:none}
-#menu a:hover{text-decoration:underline}#menu a[aria-current]{background:var(--tape);color:var(--print);font-weight:600}
-@media(min-width:700px){#menu ul{display:grid;grid-template-columns:repeat(4,1fr)}}
+/* The menu lies on top of the page, so nothing moves when it opens */
+header{position:relative;z-index:5;background:var(--bg)}
+#menu{position:absolute;right:clamp(16px,4vw,40px);top:calc(100% - 4px);width:min(300px,calc(100vw - 32px));max-height:calc(100vh - 80px);overflow:auto;background:var(--bg);border:2px solid var(--print);border-radius:6px;box-shadow:0 10px 28px rgb(23 21 15/.18);padding:8px;display:none}#menu.open{display:block}
+#menu a{display:flex;align-items:center;min-height:44px;padding-inline:14px;border-radius:3px;text-decoration:none}
+#menu a:hover{background:var(--tint)}#menu a[aria-current]{background:var(--tape);color:var(--print);font-weight:600}#menu li:first-child{border-bottom:1px solid var(--rule);margin-bottom:6px;padding-bottom:6px}#menu li:first-child a{font-weight:600}
+#menu-btn[aria-expanded=true]{background:var(--print);border-color:var(--print);color:#fff}
 .front #find{display:none}
 
 .btn{font:600 16px/1.2 Barlow,'Segoe UI',sans-serif;color:var(--ink);background:transparent;border:2px solid var(--edge);border-radius:4px;min-height:44px;padding:8px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
@@ -49,14 +51,14 @@ label{font-weight:600;display:block;margin-bottom:5px}.hint{font-size:15px;color
 .field.check{display:flex;align-items:center;gap:10px;min-height:48px}.check label{margin:0}
 
 /* Front page */
-/* One screen: title, search, two buttons, and the ruler along the bottom. Search results push the ruler down. */
-.front main{display:flex}.hero{background:var(--tape);color:var(--print);flex:1;display:flex;flex-direction:column;padding-top:clamp(36px,13vh,150px)}.hero .band{max-width:860px;padding-bottom:40px}.hero .ruler{margin-top:auto;flex:none;border-bottom:0}.hero h1{text-align:center;margin-bottom:clamp(20px,3.4vh,34px)}
+/* One screen: title, search and two buttons on white, and the yellow ruler along the bottom. Search results push the ruler down. */
+.front main{display:flex}.hero{flex:1;display:flex;flex-direction:column;padding-top:clamp(36px,13vh,150px)}.hero .band{max-width:860px;padding-bottom:40px}.hero .ruler{margin-top:auto;flex:none;border-bottom:0;border-top:4px solid var(--print);background:var(--tape);color:var(--print)}.hero h1{text-align:center;margin-bottom:clamp(20px,3.4vh,34px)}
 .hero h1{font-size:clamp(44px,8vw,88px);letter-spacing:-.015em}
 .searchrow{display:flex;gap:10px}
 .searchrow input{background:#fff;color:#17150f;border:3px solid var(--print);font-size:clamp(18px,2.2vw,22px);min-height:60px}.searchrow ::placeholder{color:#5c5745}
 .searchrow .btn{min-height:60px;padding-inline:26px;font-size:19px}
 .hero :focus-visible{outline-color:#17150f;outline-offset:3px}.searchrow input:focus-visible{outline-offset:2px}
-.quick{padding-top:18px}.hero .hits li{border-color:rgb(23 21 15/.25)}.hero .hits p,.hero .hits+p{color:#4a4433}.hero h2{margin-top:14px}
+.quick{padding-top:18px}.hero h2{margin-top:14px}
 .quick a:not(.btn){display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font:700 clamp(24px,3.4vw,36px)/1.15 var(--head);text-decoration:none;padding-block:4px}
 .quick .go{font:600 17px Barlow,sans-serif;text-decoration:underline;margin-left:6px}
 .ruler{position:relative;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none;height:168px;overflow:hidden;border-bottom:4px solid var(--print)}
@@ -71,7 +73,7 @@ label{font-weight:600;display:block;margin-bottom:5px}.hint{font-size:15px;color
 .directory section{display:grid;gap:4px 40px;border-top:4px solid var(--ink);padding-block:10px 30px}.directory ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));column-gap:32px}
 .directory h2{font-size:25px;margin:0}.directory h2 a{display:block;padding-block:6px;text-decoration:none}.directory h2 a:hover{text-decoration:underline}
 @media(min-width:800px){.directory section{grid-template-columns:230px minmax(0,1fr)}}
-.start{margin:0;justify-content:center}.start .btn{min-height:52px;padding-inline:24px;font-size:18px}.start .btn:not(.main){border-color:var(--print)}.start .btn:not(.main):hover{background:#ffe063}
+.start{margin:0;justify-content:center}.start .btn{min-height:52px;padding-inline:24px;font-size:18px}.start .btn:not(.main){border-color:var(--print)}
 @media(max-width:560px){.directory ul{grid-template-columns:1fr 1fr;column-gap:20px}}
 .hits li{padding:14px 0;border-bottom:1px solid var(--rule)}.hits a{font:700 22px/1.2 var(--head);display:inline-block;padding-block:6px}.hits p{color:var(--soft);margin:0}
 
@@ -128,3 +130,6 @@ footer{background:var(--print);color:#f5f2e6}footer .band{max-width:1240px;margi
 .fold td,.lines .fold td{background:var(--tint);padding:4px 8px}.difftable td,.difftable th,.difftable td:last-child{padding:6px 10px;width:auto;border-right:1px solid var(--rule);font-weight:400;overflow-wrap:normal;min-width:44px}.difftable th{font-weight:600}.difftable .no,.difftable .sign{width:1%;min-width:0}.difftable th:nth-child(-n+3){min-width:0}.difftable .edit{background:var(--on)}
 @media(max-width:640px){.segments{width:100%}.lines td{padding-inline:4px}}
 @media(forced-colors:active){.results del{text-decoration:line-through}.results ins{text-decoration:underline}.stage canvas{forced-color-adjust:none}}
+
+/* Size comparison */
+.sizes{margin:10px 0 22px;min-height:200px}.sizes svg{display:block;max-width:100%;height:auto}.sizeform .num{min-height:60px;font-size:28px}.sizeform select{min-height:60px}

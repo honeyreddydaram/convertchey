@@ -9,7 +9,7 @@ everything runs inside the visitor's browser, and files are never uploaded.
 
 | | |
 |---|---|
-| **Units** | Length, weight, temperature, area, volume, speed, time, data, internet speed, pressure, energy, power, fuel, force, torque, angle, frequency, density, cooking |
+| **Units** | Size next to a person, drawn to scale; length, weight, temperature, area, volume, speed, time, data, internet speed, pressure, energy, power, fuel, force, torque, angle, frequency, density, cooking |
 | **Images** | JPG, PNG, WebP, HEIC, GIF, SVG, AVIF, BMP, ICO; resize and compress; images to PDF; Base64; colour codes |
 | **Documents** | Compare two drawings or files and see what changed; PDF to images, Word or text; merge, split and rotate PDFs; remove a known password or a watermark from a PDF; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; DWG and DXF to PDF, SVG, PNG, DXF or DWG; PDF to DWG or DXF; PowerPoint to PDF or pictures; PDF to PowerPoint; ZIP |
 | **Audio and video** | MP3, WAV, M4A, OGG, FLAC; MP4, WebM, MOV, MKV; sound from video; video to GIF |
