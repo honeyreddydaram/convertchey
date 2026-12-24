@@ -25,6 +25,8 @@
     "pdfjs-dist": "6.5.438",
     "@fontsource/barlow": "5.3.1",
     "@fontsource/barlow-semi-condensed": "5.3.1",
-    "axe-core": "4.14.1"
+    "axe-core": "4.14.1",
+    "@node-projects/acad-ts": "3.10.0",
+    "esbuild": "0.28.2"
   }
 }

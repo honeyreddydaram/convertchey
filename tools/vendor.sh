@@ -31,3 +31,12 @@ for f in barlow/files/barlow-latin-{400,600} barlow/files/barlow-latin-ext-{400,
   cp "$N/@fontsource/$f-normal.woff2" vendor/fonts/
 done
 cp "$N/@fontsource/barlow/LICENSE" vendor/fonts/
+# acad-ts is many small files, so it is joined into one. Names are kept because the library looks at them while running.
+mkdir -p vendor/acad-ts
+# Fixes a bug in 3.10.0: layout viewports were written to DXF with broken coordinates and swapped codes, so other programs refused the file.
+W="$N/@node-projects/acad-ts/dist/IO/DXF/DxfStreamWriter/DxfSectionWriterBase.js"
+sed -i -E 's/write\((110|111|112), viewport\./writeVector(\1, viewport./; s/write\(50, viewport\.twistAngle/write(50, viewport.snapAngle/; s/write\(51, viewport\.circleZoomPercent/write(51, viewport.twistAngle/; s/write\(72, viewport\.displayUcsIcon, subclass\);/write(72, viewport.circleZoomPercent, subclass);\n        this._writer.write(71, viewport.displayUcsIcon, subclass);/' "$W"
+grep -q 'writeVector(110, viewport' "$W" || { echo "The acad-ts fix no longer applies; check it." >&2; exit 1; }
+npx esbuild "$N/@node-projects/acad-ts/dist/index.js" --bundle --minify-whitespace --minify-syntax --keep-names --format=esm --platform=browser --legal-comments=inline --outfile=vendor/acad-ts/acad-ts.mjs
+cp "$N/@node-projects/acad-ts/LICENSE" vendor/acad-ts/
+echo "@node-projects/acad-ts $(node -p "JSON.parse(require('fs').readFileSync('$N/@node-projects/acad-ts/package.json')).version")  <-  dist/index.js, joined into one file with esbuild, with one fix (see tools/vendor.sh)" >> vendor/SOURCES.txt

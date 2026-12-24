@@ -76,7 +76,7 @@ export function imageToBase64(root, tool, params) {
 }
 
 /* ---------- PDF ---------- */
-async function openPdf(file, signal) {
+export async function openPdf(file, signal) {
   const lib = await import('../../vendor/pdfjs/pdf.min.mjs');
   const at = (p) => new URL(`../../vendor/pdfjs/${p}`, import.meta.url).href;
   lib.GlobalWorkerOptions.workerSrc = at('pdf.worker.min.mjs');

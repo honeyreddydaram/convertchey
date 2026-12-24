@@ -5,7 +5,7 @@ import { UNITS } from './lib/units.js';
 export const CATEGORIES = [
   { id: 'units', title: 'Units', desc: 'Length, weight, temperature, volume and other measurements.' },
   { id: 'images', title: 'Images', desc: 'Photos and pictures, including iPhone HEIC photos.' },
-  { id: 'documents', title: 'Documents', desc: 'PDF, Word and Excel files, and ZIP folders.' },
+  { id: 'documents', title: 'Documents', desc: 'PDF, Word, AutoCAD drawings and ZIP folders.' },
   { id: 'media', title: 'Audio and video', desc: 'Music, recordings and clips.' },
   { id: 'data', title: 'Data files', desc: 'JSON, YAML, XML, CSV and spreadsheets.' },
   { id: 'text', title: 'Text and codes', desc: 'Letter case, Base64, Morse, QR codes and more.' },
@@ -16,6 +16,7 @@ export const CATEGORIES = [
 const units = () => import('./tools/units.js');
 const files = (name) => () => import('./tools/files.js').then((m) => ({ default: m[name] }));
 const media = (name) => () => import('./tools/media.js').then((m) => ({ default: m[name] }));
+const cad = (name) => () => import('./tools/cad.js').then((m) => ({ default: m[name] }));
 const text = (name) => () => import('./tools/text.js').then((m) => ({ default: m[name] }));
 
 const IMG = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'heic', 'heif', 'avif', 'ico'];
@@ -47,6 +48,8 @@ export const TOOLS = [
   { id: 'markdown', cat: 'documents', title: 'Markdown, HTML and Word', desc: 'Write or paste Markdown or HTML, then change it to the other, a Word file, a PDF or plain text.', words: 'md web page docx', from: ['md', 'markdown', 'html', 'txt', 'text'], to: ['html', 'md', 'markdown', 'docx', 'word', 'pdf', 'txt', 'text'], load: files('markdown') },
   { id: 'merge-pdf', cat: 'documents', title: 'Merge PDFs', desc: 'Join several PDFs into one, in the order you choose.', words: 'combine join', load: files('mergePdf') },
   { id: 'split-pdf', cat: 'documents', title: 'Split or rotate a PDF', desc: 'Keep only some pages, save every page on its own, or turn pages round.', words: 'extract pages separate rotate remove delete', load: files('splitPdf') },
+  { id: 'cad', cat: 'documents', title: 'DWG and DXF drawings', desc: 'Change AutoCAD drawings to PDF, SVG, DXF, DWG or PNG.', words: 'autocad cad plan blueprint floor drawing vector laser', from: ['dwg', 'dxf', 'autocad', 'cad'], to: ['pdf', 'svg', 'dxf', 'dwg', 'png'], load: cad('cad') },
+  { id: 'pdf-to-dwg', cat: 'documents', title: 'PDF to DWG or DXF', desc: 'Turn the lines and text of a PDF plan into a drawing you can edit in AutoCAD.', words: 'autocad cad vector plan blueprint', from: ['pdf'], to: ['dwg', 'dxf', 'autocad', 'cad'], load: cad('pdfToCad') },
   { id: 'zip', cat: 'documents', title: 'Make or open a ZIP', desc: 'Pack files into one ZIP, or take the files out of one.', words: 'archive compress unzip extract', from: ['zip'], to: ['files'], load: files('zip') },
 
   { id: 'audio', cat: 'media', title: 'Audio converter', desc: 'Change sound files to MP3, WAV, M4A, OGG or FLAC. Also takes the sound out of a video.', words: 'music song sound recording voice extract', from: [...AUD, ...VID, 'video', 'audio'], to: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'audio'], load: media('audio') },

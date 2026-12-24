@@ -86,6 +86,18 @@ await expect('Word to HTML', 'word?to=html', 'doc.docx', (r) => /<h1>Report titl
 await expect('Word to Markdown', 'word?to=md', 'doc.docx', (r) => /# Report title[\s\S]*\*\*bold\*\*[\s\S]*-\s+two[\s\S]*\| A \|/.test(r.out[0].b));
 await expect('Excel to CSV, one per sheet', 'excel', 'book.xlsx', (r) => r.out.length === 2 && r.out[0].b.toString().includes('007,"Zoë, ""Z""",2024-02-01,1.5'));
 await expect('Excel to JSON', 'excel?to=json', 'book.xlsx', (r) => JSON.parse(r.out[0].b)[0].id === '007');
+const { read, flatten } = await import('../js/lib/cad.js');
+const drawing = (r, kind) => { const b = r.out[0].b, d = read(new Uint8Array(b).buffer, kind); return { d, names: [...d.modelSpace.entities].map((e) => e.constructor.name), all: [...d.modelSpace.entities], flat: flatten(d) }; };
+const plan = (r, kind) => { const { names, all, flat } = drawing(r, kind), c = all.find((e) => e.constructor.name === 'Circle'); return names.length === 14 && c.radius === 20 && all.find((e) => e.constructor.name === 'TextEntity').value === 'Plan Überblick' && !flat.items.some((i) => i.layer === 'Hidden'); };
+await expect('DWG to SVG, real size, hidden layer left out', 'cad?from=dwg&to=svg', 'plan.dwg', (r) => { const t = r.out[0].b.toString(); return r.out[0].name === 'plan.svg' && t.includes('Plan Überblick') && t.includes('data-layer="Walls"') && !t.includes('Hidden') && /width="[\d.]+mm"/.test(t); }, opt('Size', 'real'));
+await expect('DWG to PDF', 'cad?from=dwg&to=pdf', 'plan.dwg', one('%PDF'));
+await expect('DWG to PNG', 'cad?to=png', 'plan.dwg', one('\x89PNG'));
+await expect('DWG to DXF', 'cad?from=dwg&to=dxf', 'plan.dwg', (r) => plan(r, 'dxf'));
+for (const v of ['2018', '2000']) await expect(`DXF to DWG ${v}`, 'cad?from=dxf&to=dwg', 'plan.dxf', (r) => magic(r.out[0].b, v === '2018' ? 'AC1032' : 'AC1015') && plan(r, 'dwg'), opt('AutoCAD version', v));
+await expect('PDF to DWG keeps circles, colours and the 1:100 scale', 'pdf-to-dwg', 'plan.pdf', (r) => { const { all, d } = drawing(r, 'dwg'), c = all.filter((e) => e.constructor.name === 'Circle').sort((a, b) => b.radius - a.radius)[0]; return Math.abs(c.radius - 1739.86) < 0.1 && c.color.getRgb().join() === '0,0,255' && d.header.insUnits === 4 && all.filter((e) => e.constructor.name === 'Hatch').every((e) => e.color.isByLayer || e.color.getRgb().join() === '255,255,0'); }, (p) => p.getByLabel('Drawing scale').fill('100'));
+await expect('PDF to DXF', 'pdf-to-dwg?to=dxf', 'plan.pdf', (r) => drawing(r, 'dxf').names.includes('Circle'));
+await expect('a damaged drawing is explained', 'cad', 'broken.dwg', (r) => /could not be opened|damaged/.test(r.err));
+await expect('a scanned PDF is explained', 'pdf-to-dwg', 'scan.pdf', (r) => /picture or a scan/.test(r.err));
 await expect('make a ZIP', 'zip', ['photo.jpg', 'doc.pdf'], one('PK'));
 await expect('open a ZIP', 'zip?from=zip', 'files.zip', (r) => r.out.length === 2);
 await expect('WAV to MP3', 'audio?to=mp3', 'tone.wav', (r) => r.out[0].b[0] === 0xff || magic(r.out[0].b, 'ID3'));
@@ -114,7 +126,7 @@ await go(''); { // the ruler: hold the pointer at an edge and it slides, up to 2
   const r = await p.locator('.ruler').boundingBox(), val = async () => +(await p.locator('.ruler input').inputValue()), y = r.y + 80;
   await p.mouse.move(r.x + 300, y); await p.mouse.down(); await p.mouse.move(r.x + r.width - 2, y, { steps: 5 }); const a = await val();
   await p.waitForFunction(() => document.querySelector('.ruler input').value === '200' || +document.querySelector('.ruler input').value > 199.4, null, { timeout: 15000 }).catch(() => {}); const b = await val();
-  await p.mouse.move(r.x + r.width - 20, y); if (OUT) await p.screenshot({ path: `${OUT}/ruler.png` }); const top = await val();
+  await p.mouse.move(r.x + r.width - 20, y); await p.waitForFunction(() => document.querySelector('.ruler input').value === '200', null, { timeout: 5000 }).catch(() => {}); if (OUT) await p.screenshot({ path: `${OUT}/ruler.png` }); const top = await val();
   await p.mouse.move(r.x + 20, y); await p.waitForFunction(() => document.querySelector('.ruler input').value === '0', null, { timeout: 15000 }).catch(() => {}); const zero = await val(); await p.mouse.up(); await p.mouse.move(r.x + 400, y);
   check(a < 40 && b > 199 && top === 200 && zero === 0 && await val() === 0, `ruler slides from 0 to 200 and back (${[a, b, top, zero]})`);
   await p.locator('.ruler input').focus(); await p.keyboard.press('End'); const n = await p.locator('.needle').boundingBox(); check(await val() === 200 && n.x < r.x + r.width && n.x > r.x, 'ruler works with the keyboard and stays in view');
