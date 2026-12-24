@@ -88,22 +88,12 @@ function route() {
     main.append(head('Page not found', 'That converter does not exist, or the link has a mistake in it.'), h('div', { class: 'band' }, directory())); title = `Page not found | ${NAME}`;
   }
   document.title = title; document.body.classList.toggle('front', !path);
-  const here = path === 'all' ? 'all' : cat ? cat.id : t?.cat;
-  document.querySelectorAll('#menu a').forEach((a) => (a.dataset.cat === here ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
-  menu(false);
+  document.querySelectorAll('#menu a').forEach((a) => (a.hash === `#/${path}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (!first) { window.scrollTo(0, 0); main.querySelector('h1').focus({ preventScroll: true }); }
   first = false;
 }
 
-const menuBtn = document.getElementById('menu-btn');
-const menu = (open) => { menuBtn.setAttribute('aria-expanded', open); document.getElementById('menu').classList.toggle('open', open); };
-document.getElementById('menu').append(h('ul', {}, h('li', {}, h('a', { href: '#/all', 'data-cat': 'all' }, 'All converters')), CATEGORIES.map((c) => h('li', {}, h('a', { href: `#/c/${c.id}`, 'data-cat': c.id }, c.title)))));
-menuBtn.addEventListener('click', () => menu(menuBtn.getAttribute('aria-expanded') !== 'true'));
-for (const n of ['pointerdown', 'focusin']) document.addEventListener(n, (e) => { if (menuBtn.getAttribute('aria-expanded') === 'true' && !e.target.closest('#menu, #menu-btn')) menu(false); });
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); main.scrollIntoView(); });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') { menu(false); menuBtn.focus(); }
-});
 const toSearch = () => { const s = document.getElementById('search'); if (s) s.focus(); else { location.hash = '#/'; setTimeout(() => document.getElementById('search')?.focus(), 50); } };
 document.getElementById('find').addEventListener('click', toSearch);
 addEventListener('hashchange', route);
