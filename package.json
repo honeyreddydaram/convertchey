@@ -1,0 +1,30 @@
+{
+  "name": "all-in-one-converter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "mediabunny": "1.66.8",
+    "@mediabunny/mp3-encoder": "1.66.8",
+    "pdf-lib": "1.17.1",
+    "mammoth": "1.13.1",
+    "fflate": "0.8.4",
+    "js-yaml": "5.6.1",
+    "marked": "18.4.4",
+    "dompurify": "3.5.2",
+    "turndown": "7.2.5",
+    "heic-to": "1.6.7",
+    "qrcode-generator": "2.0.4",
+    "gifenc": "1.0.3",
+    "exceljs": "4.4.0",
+    "pdfjs-dist": "6.5.438",
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "axe-core": "4.14.1"
+  }
+}

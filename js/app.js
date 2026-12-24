@@ -1,0 +1,137 @@
+import { CATEGORIES, TOOLS, toolById } from './registry.js';
+import { search, quickAnswer } from './search.js';
+import { h, sayLater, message, say } from './ui.js';
+
+const NAME = 'All-in-one converter';
+const main = document.getElementById('main');
+let cleanup = null, turn = 0, first = true;
+
+const toolLink = (t) => h('a', { href: `#/${t.id}` }, t.title);
+const recentKey = 'converter-recent';
+const recent = () => { try { return (JSON.parse(localStorage.getItem(recentKey)) || []).map(toolById).filter(Boolean); } catch { return []; } };
+const remember = (id) => { try { localStorage.setItem(recentKey, JSON.stringify([id, ...recent().map((t) => t.id).filter((x) => x !== id)].slice(0, 6))); } catch { /* storage is off */ } };
+
+/* The ruler across the front page: inches above, centimetres below, one pointer. */
+function ruler() {
+  const NSVG = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NSVG, 'svg'); svg.setAttribute('aria-hidden', 'true');
+  const tag = h('output', { class: 'tag' }), needle = h('div', { class: 'needle', 'aria-hidden': 'true' });
+  const slider = h('input', { type: 'range', min: 0, max: 30, step: 0.1, value: 10, 'aria-label': 'Compare centimetres and inches', oninput: () => move() });
+  const el = h('div', { class: 'ruler' }, svg, needle, tag, slider);
+  let k = 40;
+  function move() {
+    const cm = +slider.value, inch = cm / 2.54, text = `${cm.toFixed(1)} cm = ${inch.toFixed(2)} in`;
+    tag.textContent = text; slider.setAttribute('aria-valuetext', text);
+    const x = 20 + cm * k, W = el.clientWidth;
+    needle.style.transform = `translateX(${x}px)`;
+    tag.style.transform = `translateX(${Math.min(Math.max(x - tag.offsetWidth / 2, 8), W - tag.offsetWidth - 8)}px)`;
+  }
+  function draw() {
+    const W = el.clientWidth; if (!W) return;
+    k = Math.max(34, Math.min(46, W / 28)); const n = Math.floor((W - 40) / k), H = 168;
+    let d = '', t = '';
+    for (let i = 0; i <= n * 10; i++) { const x = (20 + i * k / 10).toFixed(1), l = i % 10 ? (i % 5 ? 14 : 22) : 34; d += `M${x} ${H}v${-l}`; if (i % 10 === 0) t += `<text x="${x}" y="${H - 42}">${i / 10}</text>`; }
+    const s = k * 2.54 / 16;
+    for (let i = 0; 20 + i * s <= W - 20; i++) { const x = (20 + i * s).toFixed(1), l = i % 16 ? (i % 8 ? (i % 4 ? 10 : 16) : 24) : 36; d += `M${x} 0v${l}`; if (i % 16 === 0) t += `<text class="inch" x="${x}" y="60">${i / 16}</text>`; }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<path d="${d}"/>${t}`;
+    slider.max = n; slider.style.width = `${n * k + 32}px`; move();
+  }
+  const ro = new ResizeObserver(draw); ro.observe(el); document.fonts?.ready.then(draw);
+  return [el, () => ro.disconnect()];
+}
+
+function directory() {
+  const last = recent();
+  return h('div', { class: 'directory' },
+    last.length > 0 && h('section', { class: 'recent' }, h('h2', {}, 'Used recently'), h('ul', {}, last.map((t) => h('li', {}, toolLink(t))))),
+    h('div', { class: 'cats' }, CATEGORIES.map((c) => h('section', {}, h('h2', {}, h('a', { href: `#/c/${c.id}` }, c.title)),
+      h('ul', {}, TOOLS.filter((t) => t.cat === c.id).map((t) => h('li', {}, toolLink(t))))))));
+}
+
+function home(query = '') {
+  const [rule, stop] = ruler();
+  const box = h('input', { type: 'search', id: 'search', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', placeholder: '5 km to miles, HEIC to JPG', value: query, oninput: () => go() });
+  const answer = h('div', { class: 'quick' }), results = h('div', { class: 'band' });
+  const full = directory();
+  function go() {
+    const q = box.value.trim();
+    try { history.replaceState(null, '', q ? `#/?q=${encodeURIComponent(q)}` : '#/'); } catch { /* not allowed here */ }
+    answer.replaceChildren(); results.replaceChildren();
+    if (!q) { results.append(full); return; }
+    const a = quickAnswer(q), hits = search(q);
+    if (a && !hits.length) hits.push({ tool: toolById(a.id), label: a.title, href: a.href });
+    if (a) {
+      answer.append(h('a', { href: a.href }, h('span', {}, `${a.left} ${a.money ? 'to' : '='} `), h('strong', {}, a.right), h('span', { class: 'go' }, a.money ? 'See today’s rate' : `Open ${a.title}`)));
+    }
+    const n = hits.length;
+    if (n) results.append(h('h2', {}, `${n} converter${n === 1 ? '' : 's'} found`), h('ul', { class: 'hits' }, hits.map((x) => h('li', {}, h('a', { href: x.href }, x.label), h('p', {}, x.tool.desc)))));
+    else if (!a) results.append(h('h2', {}, `Nothing found for “${q}”`), h('p', {}, 'Try a file type such as PDF, a unit such as litres, or look through the full list.'), h('button', { type: 'button', class: 'btn', onclick: () => { box.value = ''; go(); box.focus(); } }, 'Show all converters'));
+    sayLater(`${a && !a.money ? `${a.left} equals ${a.right}. ` : ''}${n || 'No'} converter${n === 1 ? '' : 's'} found.`);
+  }
+  const form = h('form', { role: 'search', onsubmit: (e) => { e.preventDefault(); const l = answer.querySelector('a') || results.querySelector('.hits a'); if (box.value.trim() && l) location.hash = l.getAttribute('href'); } },
+    h('label', { for: 'search' }, 'What do you want to convert?'), h('div', { class: 'searchrow' }, box, h('button', { type: 'submit', class: 'btn main' }, 'Go')));
+  main.append(h('div', { class: 'hero' }, h('div', { class: 'band' }, h('h1', { tabindex: '-1' }, 'Convert anything'), h('p', { class: 'lede' }, 'Files, units, money, time and text in one place. Free, with no sign-up.'), form, answer), rule), results);
+  go();
+  return stop;
+}
+
+const crumbs = (...items) => h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('ol', {}, [['All converters', '#/'], ...items].map(([t, u]) => h('li', {}, h('a', { href: u }, t)))));
+const head = (title, desc, ...trail) => h('div', { class: 'top' }, h('div', { class: 'band' }, crumbs(...trail), h('h1', { tabindex: '-1' }, title), h('p', {}, desc)));
+
+function category(c) {
+  main.append(head(c.title, c.desc), h('div', { class: 'band' }, h('ul', { class: 'hits' }, TOOLS.filter((t) => t.cat === c.id).map((t) => h('li', {}, toolLink(t), h('p', {}, t.desc))))));
+}
+
+async function tool(t, params, me) {
+  const c = CATEGORIES.find((x) => x.id === t.cat);
+  const work = h('div', { class: 'work' }, h('p', { class: 'status loading' }, 'Loading…'));
+  main.append(head(t.title, t.desc, [c.title, `#/c/${c.id}`]), h('div', { class: 'band layout' }, work,
+    h('nav', { class: 'side-nav', 'aria-labelledby': 'more' }, h('h2', { id: 'more' }, `More in ${c.title.toLowerCase()}`), h('ul', {}, TOOLS.filter((x) => x.cat === t.cat).map((x) => h('li', {}, h('a', { href: `#/${x.id}`, 'aria-current': x === t ? 'page' : null }, x.title)))))));
+  remember(t.id);
+  try {
+    const m = await t.load();
+    if (me !== turn) return;
+    work.replaceChildren();
+    const off = m.default(work, t, params);
+    if (typeof off === 'function') cleanup = off;
+  } catch (e) {
+    if (me !== turn) return;
+    console.error(e);
+    work.replaceChildren(h('p', { class: 'status bad', role: 'alert' }, 'This converter could not be loaded. Check your internet connection. ', message(e)), h('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Try again'));
+  }
+}
+
+function route() {
+  const me = ++turn;
+  const [path, q = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const params = new URLSearchParams(q);
+  cleanup?.(); cleanup = null; main.replaceChildren(); document.querySelectorAll('dialog').forEach((d) => d.close());
+  const cat = path.startsWith('c/') && CATEGORIES.find((c) => c.id === path.slice(2)), t = toolById(path);
+  let title = NAME;
+  if (!path) cleanup = home(params.get('q') || '');
+  else if (cat) { category(cat); title = `${cat.title} | ${NAME}`; } else if (t) { tool(t, params, me); title = `${t.title} converter | ${NAME}`.replace(/converter converter/i, 'converter'); } else {
+    main.append(head('Page not found', 'That converter does not exist, or the link has a mistake in it.'), h('div', { class: 'band' }, directory())); title = `Page not found | ${NAME}`;
+  }
+  document.title = title;
+  const here = cat ? cat.id : t?.cat;
+  document.querySelectorAll('#menu a').forEach((a) => (a.dataset.cat === here ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  menu(false);
+  if (!first) { window.scrollTo(0, 0); main.querySelector('h1').focus({ preventScroll: true }); }
+  first = false;
+}
+
+const menuBtn = document.getElementById('menu-btn');
+const menu = (open) => { menuBtn.setAttribute('aria-expanded', open); document.getElementById('menu').classList.toggle('open', open); };
+document.getElementById('menu').append(h('ul', {}, CATEGORIES.map((c) => h('li', {}, h('a', { href: `#/c/${c.id}`, 'data-cat': c.id }, c.title)))));
+menuBtn.addEventListener('click', () => menu(menuBtn.getAttribute('aria-expanded') !== 'true'));
+document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); main.scrollIntoView(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') { menu(false); menuBtn.focus(); }
+});
+const toSearch = () => { const s = document.getElementById('search'); if (s) s.focus(); else { location.hash = '#/'; setTimeout(() => document.getElementById('search')?.focus(), 50); } };
+document.getElementById('find').addEventListener('click', toSearch);
+addEventListener('hashchange', route);
+route();
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+addEventListener('offline', () => say('You are offline. Converters you have already opened still work.'));

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All-in-one converter</title>
+<meta name="description" content="Free converters for units, images, PDF, Word, Excel, audio, video, data, currency and time zones. No sign-up. Your files stay on your device.">
+<!-- This rule stops the page from sending anything anywhere, apart from asking frankfurter.dev for currency rates. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-zpU3jCBBAMkt+DuoHOzooxrq6mjfVIY2UgwNBY+E9Tk='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' data: blob: https://api.frankfurter.dev; frame-src 'self' about: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffd21f">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="vendor/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"mediabunny":"./vendor/mediabunny/mediabunny.min.mjs"}}</script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a class="logo" href="#/">
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#17150f"/><path d="M7 12h15l-5-5M25 20H10l5 5" fill="none" stroke="#ffd21f" stroke-width="3.4" stroke-linecap="square"/></svg>
+    All-in-one converter</a>
+  <button type="button" class="btn" id="find">Search</button>
+  <button type="button" class="btn" id="menu-btn" aria-expanded="false" aria-controls="menu">Menu</button>
+  <nav id="menu" aria-label="Kinds of converter"></nav>
+</header>
+<main id="main" tabindex="-1">
+  <noscript><p class="band">This site does its work inside your browser, so it needs JavaScript. Please turn JavaScript on and reload the page.</p></noscript>
+</main>
+<footer>
+  <div class="band">
+    <p><strong>Free for everyone.</strong> No account, no subscription and no ads.</p>
+    <p><strong>Private.</strong> Files are converted on your own device and never uploaded.</p>
+    <p><strong>Works offline.</strong> Converters you have already opened keep working without internet.</p>
+  </div>
+</footer>
+<div id="live" class="sr" aria-live="polite"></div>
+<div id="toast" hidden></div>
+</body>
+</html>

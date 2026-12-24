@@ -1,0 +1,128 @@
+// Opens every page in a real browser, checks accessibility and layout, and converts real files.
+// Needs: npm install, and Playwright with Chromium. Results are written to the folder in OUT, if set.
+// With no argument all four parts run side by side. To run one: node tests/browser.mjs light|dark|files|tools
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { serve } from '../tools/serve.mjs';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const PARTS = ['light', 'dark', 'files', 'tools'], part = process.argv[2];
+if (!part) {
+  const codes = await Promise.all(PARTS.map((n) => new Promise((ok) => {
+    let text = ''; const k = spawn(process.execPath, [fileURLToPath(import.meta.url), n]);
+    for (const o of [k.stdout, k.stderr]) o.on('data', (d) => { text += d; });
+    k.on('close', (code) => { console.log(`== ${n}\n${text}`); ok(code); });
+  })));
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
+if (!PARTS.includes(part)) throw new Error(`Unknown part ${part}`);
+const PORT = 8712 + PARTS.indexOf(part);
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+let axe = process.env.AXE; if (!axe) axe = require.resolve('axe-core/axe.min.js');
+const OUT = process.env.OUT; if (OUT) mkdirSync(OUT, { recursive: true });
+const F = (n) => new URL(`./files/${n}`, import.meta.url).pathname;
+const server = await serve(PORT), URL0 = `http://localhost:${PORT}/`, browser = await chromium.launch();
+let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
+const RATES = { amount: 1, base: 'EUR', date: '2026-12-23', rates: { USD: 1.25, INR: 100, GBP: 0.8 } };
+async function context(opts) {
+  const c = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true, bypassCSP: false, ...opts });
+  await c.route('https://api.frankfurter.dev/**', (r) => r.fulfill({ json: RATES, headers: { 'access-control-allow-origin': '*' } }));
+  return c;
+}
+const watch = (p, errs) => { p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); };
+
+const { TOOLS, CATEGORIES } = await import('../js/registry.js');
+const pages = ['', '?q=5 km to miles', '?q=zzzz', 'nope', ...CATEGORIES.map((c) => 'c/' + c.id), ...TOOLS.map((t) => t.id)];
+for (const [scheme, width] of [['light', 1280], ['dark', 360]].filter(([x]) => x === part)) {
+  const c = await context({ colorScheme: scheme, viewport: { width, height: 800 } }), p = await c.newPage(), errs = []; watch(p, errs);
+  const before = bad; await p.goto(URL0);
+  // axe is added from the test side, so the page's own security rule still applies to everything else
+  for (const path of pages) {
+    errs.length = 0;
+    await p.goto(URL0 + '#/' + path); await p.waitForTimeout(150); await p.waitForFunction(() => !document.querySelector('.loading'));
+    await p.evaluate(readFileSync(axe, 'utf8') + ';0');
+    const r = await p.evaluate(async () => ({ v: (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((x) => `${x.id}: ${x.nodes[0].target} ${x.nodes[0].failureSummary.slice(0, 160)}`), wide: document.documentElement.scrollWidth - innerWidth }));
+    if (r.v.length || r.wide > 0 || errs.length) check(false, `${scheme} ${width}px /${path} ${JSON.stringify([r, errs])}`);
+  }
+  check(bad === before, `${pages.length} pages at ${width}px, ${scheme}: accessible, no sideways scroll, no errors`); await c.close();
+}
+
+const c = await context({}), errs = [];
+async function convert(path, files, act) {
+  const p = await c.newPage(); watch(p, errs);
+  await p.goto(URL0 + '#/' + path); await p.locator('.filetool').waitFor();
+  await p.locator('input[type=file]').setInputFiles([].concat(files).map(F));
+  await act?.(p);
+  await p.locator('.filetool .btn.main').first().click();
+  await p.waitForFunction(() => document.querySelector('.results:not([hidden])') || document.querySelector('.filetool .status.bad'), null, { timeout: 90000 });
+  const err = await p.locator('.filetool .status.bad').count() ? await p.locator('.filetool .status').textContent() : null, out = [];
+  for (const a of await p.locator('.results a[download]').all()) {
+    const [d] = await Promise.all([p.waitForEvent('download'), a.click()]);
+    const b = readFileSync(await d.path()); out.push({ name: d.suggestedFilename(), b }); if (OUT) writeFileSync(`${OUT}/${path.replace(/\W+/g, '_')}__${d.suggestedFilename()}`, b);
+  }
+  const remark = await p.locator('.filetool .status').textContent();
+  await p.close(); return { err, out, remark };
+}
+const magic = (b, s, at = 0) => b && b.subarray(at, at + s.length).toString('latin1') === s;
+async function expect(what, path, files, test, act) {
+  try { const r = await convert(path, files, act); let ok = false; try { ok = test(r); } catch { /* counted as a failure */ } check(ok, what + (ok ? '' : ` ${r.err || r.remark} ${r.out.map((o) => `${o.name} ${o.b.length}`)}`)); } catch (e) { check(false, `${what} ${e.message.split('\n')[0]}`); }
+}
+const opt = (label, v) => (p) => p.getByLabel(label, { exact: true }).selectOption(v);
+const one = (sig, at) => (r) => r.out.length === 1 && magic(r.out[0].b, sig, at);
+if (part === 'files') {
+await expect('HEIC to JPG', 'image?to=jpg', 'iphone.heic', one('\xff\xd8\xff'));
+await expect('several pictures to PNG', 'image?to=png', ['photo.jpg', 'art.svg', 'clear.png'], (r) => r.out.length === 3 && r.out.every((o) => magic(o.b, '\x89PNG')));
+for (const [to, sig, at] of [['webp', 'WEBP', 8], ['gif', 'GIF89a'], ['bmp', 'BM'], ['ico', '\0\0\x01\0']]) await expect(`PNG to ${to.toUpperCase()}`, `image?to=${to}`, 'clear.png', one(sig, at));
+await expect('resize', 'image?to=png', 'photo.jpg', (r) => r.out[0].b.readUInt32BE(16) === 400 && r.out[0].b.readUInt32BE(20) === 300, (p) => p.getByLabel('Width in pixels').fill('400'));
+await expect('pictures to PDF', 'images-to-pdf', ['photo.jpg', 'clear.png', 'iphone.heic'], one('%PDF'));
+await expect('PDF to PNG', 'pdf-to-images', 'doc.pdf', one('\x89PNG'));
+await expect('PDF to text', 'pdf-to-word?to=txt', 'doc.pdf', (r) => /Report title[\s\S]*Hello bold[\s\S]*two/.test(r.out[0].b));
+await expect('PDF to Word', 'pdf-to-word', 'doc.pdf', one('PK'));
+await expect('wrong page number is explained', 'pdf-to-images', 'doc.pdf', (r) => /has 1 page/.test(r.err), (p) => p.getByLabel('Pages').fill('4'));
+await expect('merge PDFs', 'merge-pdf', ['doc.pdf', 'doc.pdf'], one('%PDF'));
+await expect('split and rotate PDF', 'split-pdf', 'doc.pdf', one('%PDF'), opt('Turn the pages', '90'));
+await expect('Word to HTML', 'word?to=html', 'doc.docx', (r) => /<h1>Report title<\/h1>[\s\S]*<strong>bold<\/strong>[\s\S]*<li>two/.test(r.out[0].b));
+await expect('Word to Markdown', 'word?to=md', 'doc.docx', (r) => /# Report title[\s\S]*\*\*bold\*\*[\s\S]*-\s+two[\s\S]*\| A \|/.test(r.out[0].b));
+await expect('Excel to CSV, one per sheet', 'excel', 'book.xlsx', (r) => r.out.length === 2 && r.out[0].b.toString().includes('007,"Zoë, ""Z""",2024-02-01,1.5'));
+await expect('Excel to JSON', 'excel?to=json', 'book.xlsx', (r) => JSON.parse(r.out[0].b)[0].id === '007');
+await expect('make a ZIP', 'zip', ['photo.jpg', 'doc.pdf'], one('PK'));
+await expect('open a ZIP', 'zip?from=zip', 'files.zip', (r) => r.out.length === 2);
+await expect('WAV to MP3', 'audio?to=mp3', 'tone.wav', (r) => r.out[0].b[0] === 0xff || magic(r.out[0].b, 'ID3'));
+await expect('WAV to OGG', 'audio?to=ogg', 'tone.wav', one('OggS'));
+await expect('WAV to FLAC', 'audio?to=flac', 'tone.wav', (r) => one('fLaC')(r) || /can’t make FLAC/.test(r.err));
+await expect('sound out of a video, cut to one second', 'audio?to=wav', 'clip.webm', (r) => magic(r.out[0].b, 'RIFF') && Math.abs(r.out[0].b.length - 96000 * 1) < 100000, (p) => p.getByLabel('Stop at').fill('0:01'));
+await expect('WebM to MP4', 'video?to=mp4', 'clip.webm', (r) => one('ftyp', 4)(r) && !r.out[0].b.includes('vp08'));
+await expect('MP4 to MOV', 'video?to=mov', 'clip.mp4', one('ftyp', 4));
+await expect('MP4 to MKV', 'video?to=mkv', 'clip.mp4', one('\x1aE\xdf\xa3'));
+await expect('shrink a WebM', 'video?to=webm', 'clip.webm', one('\x1aE\xdf\xa3'), opt('File size', 'low'));
+await expect('video to GIF', 'video-to-gif', 'clip.webm', one('GIF89a'));
+await expect('damaged file is explained', 'image', 'broken.jpg', (r) => /could not be opened/.test(r.err));
+}
+
+if (part === 'tools') {
+const p = await c.newPage(); watch(p, errs);
+const go = async (h) => { await p.goto(URL0 + '#/' + h); await p.waitForTimeout(400); };
+await go(''); await p.getByLabel('What do you want to convert?').fill('100 f to c');
+check(/37\.77778 °C/.test(await p.locator('.quick').textContent()), 'quick answer for 100 f to c');
+await p.keyboard.press('Enter'); await p.locator('.pair').waitFor();
+check(await p.locator('.num').nth(1).inputValue() === '37.77777778' && await p.evaluate(() => document.activeElement.tagName) === 'H1', 'Enter opens the converter filled in, focus on the heading');
+await p.locator('.num').nth(1).fill('0'); check(await p.locator('.num').nth(0).inputValue() === '32', 'typing in the second box works backwards');
+await p.locator('.num').nth(0).fill('-1000'); check(/absolute zero/.test(await p.locator('.status').textContent()), 'impossible temperature is explained');
+await go(''); await p.getByLabel('What do you want to convert?').fill('pdf to word'); check(/^PDF to WORD/.test(await p.locator('.hits').textContent()), 'search: pdf to word');
+await go('currency?v=100&from=USD&to=INR'); check(await p.locator('.pair .num').nth(1).inputValue() === '8000', 'currency (with made-up rates)');
+await go('data-format?from=json&to=xml'); check(/<name>Asha<\/name>/.test(await p.locator('textarea').nth(1).inputValue()), 'JSON to XML');
+await p.getByRole('button', { name: 'Swap' }).click(); await p.waitForTimeout(200); check(/"name": "Asha"/.test(await p.locator('textarea').nth(1).inputValue()), 'XML back to JSON');
+await go('markdown'); await p.locator('textarea').first().fill('# T\n\n1. a\n2. b\n   - c\n\n**x** [l](https://example.com)\n\n```\ncode  here\n```\n\n| q | w |\n|---|---|\n| 1 | 2 |\n\n<img src=x onerror=alert(1)>');
+const [doc] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save as Word' }).click()]); if (OUT) await doc.saveAs(`${OUT}/markdown.docx`); check(true, 'Markdown to Word');
+await go('encode'); check(await p.locator('textarea').nth(1).inputValue() === 'SGVsbG8sIHdvcmxkIQ==', 'text to Base64');
+await go('time-zones'); check(await p.locator('tbody tr').count() >= 4, 'time zones');
+await go('colour'); await p.getByLabel('Colour code or name').fill('tomato'); check(/#ff6347/.test(await p.locator('table').textContent()), 'colour by name');
+await go('qr'); const [qr] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download PNG' }).click()]); if (OUT) await qr.saveAs(`${OUT}/qr.png`); check(true, 'QR code');
+await go('word?to=pdf'); await p.evaluate(() => { window.printed = 0; new MutationObserver(() => { const f = document.getElementById('print-frame'); if (f) f.addEventListener('load', () => { window.printed = f.contentDocument.body.textContent; }); }).observe(document.body, { childList: true }); });
+await p.locator('input[type=file]').setInputFiles(F('doc.docx')); await p.locator('.filetool .btn.main').click(); await p.waitForTimeout(2500); check(/Report title/.test(await p.evaluate(() => window.printed)), 'Word to PDF opens the print view');
+
+const off = await browser.newContext(), q = await off.newPage(); await q.goto(URL0); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForTimeout(500); await off.setOffline(true); await q.goto(URL0 + '#/length'); await q.reload(); await q.locator('.pair').waitFor({ timeout: 5000 }).then(() => check(true, 'works offline'), () => check(false, 'works offline'));
+}
+check(!errs.length, `no console errors ${errs.slice(0, 5).join(' | ')}`);
+console.log(bad ? `\n${bad} failed` : '\nAll passed'); await browser.close(); server.close(); process.exit(bad ? 1 : 0);

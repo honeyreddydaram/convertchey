@@ -1,1 +1,65 @@
-# converter-
+# All-in-one converter
+
+A free website with many converters in one place. There is no account, no subscription and no server to pay for:
+everything runs inside the visitor's browser, and files are never uploaded.
+
+## What it converts
+
+| | |
+|---|---|
+| **Units** | Length, weight, temperature, area, volume, speed, time, data, internet speed, pressure, energy, power, fuel, force, torque, angle, frequency, density, cooking |
+| **Images** | JPG, PNG, WebP, HEIC, GIF, SVG, AVIF, BMP, ICO; resize and compress; images to PDF; Base64; colour codes |
+| **Documents** | PDF to images, Word or text; merge, split and rotate PDFs; Word to PDF, HTML, Markdown or text; Markdown and HTML to Word; ZIP |
+| **Audio and video** | MP3, WAV, M4A, OGG, FLAC; MP4, WebM, MOV, MKV; sound from video; video to GIF |
+| **Data files** | JSON, YAML, XML, CSV, TSV, Excel |
+| **Text and codes** | Letter case, Base64, URL, hex, binary, HTML entities, Morse, QR codes, hashes |
+| **Numbers and money** | Currency, number systems, Roman numerals, numbers to words |
+| **Date and time** | Time zones, Unix timestamps, days between dates |
+
+The search box also answers questions directly, such as `5 km to miles` or `100 f to c`.
+
+## Open it on your computer
+
+**Windows:** double-click **`Start Converter.bat`**. Nothing is installed. Keep the small window open while you use it.
+
+**Mac, Linux, or with Node.js:** run `node tools/serve.mjs`, then open http://localhost:8700.
+
+Double-clicking `index.html` does not work, because browsers block this kind of page when it is opened straight from a file.
+
+## Put it online for free (GitHub Pages)
+
+1. On GitHub, open **Settings → Pages** in this repository.
+2. Under **Source**, choose **Deploy from a branch**.
+3. Choose the branch that holds these files and the folder `/ (root)`, then **Save**.
+
+On GitHub's free plan the repository must be public for this. Any other host for plain files works too; there is no build step.
+
+## Known limits
+
+- **PDF to Word** takes out the text and guesses headings and paragraphs. Pictures, columns and exact layout are lost. Scanned PDFs have no text to take out.
+- **Word to PDF** uses the browser's print window ("Save as PDF"). Fonts and page layout can differ from Word.
+- Old `.doc` and `.xls` files must first be saved as `.docx` and `.xlsx`.
+- **Audio and video** rely on what the browser can encode. The latest Chrome and Edge handle the most. Very large videos can run out of memory.
+- **Currency** rates come from [frankfurter.dev](https://frankfurter.dev) (European Central Bank, each working day). That is the only outside service the site uses. If it can't be reached, visitors can type their own rate.
+
+## Privacy
+
+The security rule at the top of `index.html` (Content-Security-Policy) makes the browser block any connection except to this site
+and to frankfurter.dev for rates. Recently used converters, chosen cities and the last rates are remembered on the visitor's device only.
+
+## For developers
+
+Plain HTML, CSS and JavaScript modules, with no framework and no build step.
+
+- `js/registry.js`: the list of converters. Add one here and it appears in the menus and in search.
+- `js/lib/`: the conversion code
+- `js/tools/`: the pages
+- `js/ui.js`: shared parts, such as the file picker and the two-box text tool
+- `vendor/`: unmodified libraries with their licences; versions are in `vendor/SOURCES.txt`. Update with `npm install && bash tools/vendor.sh`, then change `CACHE` in `sw.js`.
+- If you change the import map in `index.html`, run `node tools/csp-hash.mjs`.
+
+```bash
+npm install
+npm test                # conversion maths and text
+npm run test:browser    # every page and real files, needs Playwright with Chromium
+```
