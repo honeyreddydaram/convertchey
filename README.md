@@ -1,6 +1,6 @@
 <img src="icons/icon.svg" width="72" alt="">
 
-# Convertchey
+# ConvertChey
 
 A free website with many converters in one place. There is no account, no subscription and no server to pay for:
 everything runs inside the visitor's browser, and files are never uploaded.

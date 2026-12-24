@@ -1,6 +1,6 @@
 {
-    "name": "Convertchey",
-    "short_name": "Convertchey",
+    "name": "ConvertChey",
+    "short_name": "ConvertChey",
     "description": "Free converters for files, units, money, time and text.",
     "start_url": "./",
     "scope": "./",
