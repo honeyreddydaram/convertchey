@@ -132,4 +132,4 @@ footer{background:var(--print);color:#f5f2e6}footer .band{max-width:1240px;margi
 @media(forced-colors:active){.results del{text-decoration:line-through}.results ins{text-decoration:underline}.stage canvas{forced-color-adjust:none}}
 
 /* Size comparison */
-.sizes{margin:10px 0 22px;min-height:200px}.sizes svg{display:block;max-width:100%;height:auto}.sizeform .num{min-height:60px;font-size:28px}.sizeform select{min-height:60px}
+.sizes{margin:10px 0 22px;min-height:200px}.sizes svg{display:block;max-width:100%;height:auto}.sizeform .num{height:64px;font-size:28px}.sizeform select{height:64px}
