@@ -15,7 +15,7 @@ self.onmessage = async ({ data: q }) => {
     }
     if (q.sketch) {
       const r = trace(q.sketch, (at, text) => self.postMessage({ at, text })), d = place(r.shapes, q.width), n = {};
-      for (const s of r.shapes) { const k = s.mark ? 'small mark' : s.line ? 'line' : s.circle ? 'circle' : s.arc ? 'arc' : s.solid ? 'black shape' : 'smooth curve'; n[k] = (n[k] || 0) + 1; }
+      for (const s of r.shapes) { const k = s.mark ? 'small mark' : s.line ? 'line' : s.circle ? 'circle' : s.arc ? 'arc' : s.wall ? 'wall outline' : s.solid ? 'black shape' : 'smooth curve'; n[k] = (n[k] || 0) + 1; }
       note(`Found ${Object.entries(n).map(([k, c]) => `${c} ${k}${c === 1 ? '' : 's'}`).join(', ')}.`); if (r.border) note('The dark area around the paper was left out.');
       self.postMessage({ at: 0.85, text: 'Writing the drawing…' }); const text = new TextEncoder(), preview = text.encode(sketchSvg(d));
       self.postMessage({ out: q.to === 'svg' ? text.encode(sketchSvg(d, { 4: 'mm', 5: 'cm', 1: 'in' }[q.unit])) : write(buildSketch(d.shapes, q.unit), q.to, q.release, note), preview, notes }); return;

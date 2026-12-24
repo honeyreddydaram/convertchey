@@ -152,13 +152,13 @@ export function sketch(root, tool, params) {
       if (ext(f.name) === 'pdf' || /pdf$/.test(f.type)) {
         const doc = await openPdf(f, signal); try { const p = await doc.getPage(1), one = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 2000 / Math.max(one.width, one.height) }); img = Object.assign(document.createElement('canvas'), { width: Math.ceil(vp.width), height: Math.ceil(vp.height) }); await p.render({ canvas: img, viewport: vp, background: '#fff' }).promise; if (doc.numPages > 1) note('Only the first page was used.'); } finally { doc.loadingTask.destroy(); }
       } else img = await openImage(f);
-      const [w0, h0] = dims(img), k = Math.min(1, 2000 / Math.max(w0, h0)); if (Math.max(w0, h0) < 300) note('This picture is very small. A larger one gives a better drawing.');
+      const [w0, h0] = dims(img), k = Math.min(3, 2000 / Math.max(w0, h0)); /* small pictures are enlarged first: it gives finer curves */ if (Math.max(w0, h0) < 300) note('This picture is very small. A larger one gives a better drawing.');
       const c = toCanvas(img, { width: w0 * k, height: h0 * k, fill: '#fff' }), { width: w, height: h } = c, px = c.getContext('2d').getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h);
       for (let i = 0; i < gray.length; i++) gray[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
       if (signal.aborted) return []; const r = await work({ sketch: { gray, w, h, mode: v.kind, pen: v.pen, calm: v.calm }, width, unit: +v.unit, to: v.to, release: v.release }, signal, progress); r.notes.forEach(note);
       return [{ name: `${baseName(f.name)}.${v.to}`, blob: new Blob([r.out], { type: TYPES[v.to] }), pictures: [['Your sketch', await encode(c, 'jpg', 0.85)], ['The new drawing', new Blob([r.preview], { type: TYPES.svg })]] }];
     },
   }, params);
-  root.append(notes('Best results: a dark pen on plain white paper, good light, and the phone held straight above the paper.', 'Engineering straightens the paper, makes nearly level and upright lines exact, joins corners and turns round shapes into true circles and arcs.', 'Art keeps your curves as smooth splines. For optical illusions with filled black areas, choose “Art: solid black shapes”.', 'Handwriting and numbers become lines, not text, on a layer named Small marks. You can switch that layer off.', 'Measure the drawing before you use it for real work. A hand sketch is never exact.'));
+  root.append(notes('Best results: a dark pen on plain white paper, good light, and the phone held straight above the paper.', 'Engineering straightens the paper, makes nearly level and upright lines exact, joins corners and turns round shapes into true circles and arcs.', 'Thick dark walls in a floor plan become solid, straight walls on their own layers, Walls and Wall fill.', 'Art keeps your curves as smooth splines. For optical illusions with filled black areas, choose “Art: solid black shapes”.', 'Handwriting and numbers become lines, not text, on a layer named Small marks. You can switch that layer off.', 'Measure the drawing before you use it for real work. A hand sketch is never exact.'));
   return off;
 }

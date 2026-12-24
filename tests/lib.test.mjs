@@ -151,5 +151,9 @@ test('hand sketches become exact drawings', async () => {
     const ends = [...of('line').map((s) => s.line), ...of('arc').map((s) => [s.arc[0], s.arc[2]])].flat(); assert.equal(ends.filter((p) => ends.filter((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-3).length === 2).length, 18, 'corners are closed');
   }
   const p = paper(900, 700); p.fill((x, y) => Math.hypot(x - 450, y - 350) < 250 && Math.hypot(x - 450, y - 350) > 120); const s = trace({ ...p.photo(), mode: 'solid' }).shapes; assert.equal(s.length, 1); assert.equal(s[0].solid.length, 2);
+  { // a plan with thick walls: one clean outline with two rooms, and thin furniture
+    const f = paper(1200, 900), at = (x, y, a, b, c, d) => x > a && x < c && y > b && y < d; f.fill((x, y) => at(x, y, 150, 150, 1050, 750) && !(at(x, y, 170, 170, 590, 730) || at(x, y, 610, 170, 1030, 730))); f.line([250, 250], [450, 250]); f.line([450, 250], [450, 400]); f.line([450, 400], [250, 400]); f.line([250, 400], [250, 250]); f.line([700, 300], [900, 300]);
+    const g = trace({ ...f.photo(0.03), mode: 'engineer' }).shapes, w = g.filter((q) => q.wall); assert.equal(w.length, 1); assert.deepEqual(w[0].wall.map((l) => l.length), [4, 4, 4]); assert.equal(g.filter((q) => q.line).length, 5);
+  }
   assert.throws(() => trace({ ...paper(600, 400).photo(), mode: 'engineer' }), /No drawing was found/);
 });

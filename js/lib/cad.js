@@ -335,6 +335,9 @@ export function buildSketch(shapes, unit) {
     else if (s.circle) { const e = new A.Circle(); e.center = P(s.circle.c); e.radius = s.circle.r; put(e, 'Circles and arcs'); } else if (s.arc) {
       const a = round3(s.arc); if (!a) { put(new A.Line(P(s.arc[0]), P(s.arc[2])), 'Lines'); continue; }
       const e = new A.Arc(), up = (t) => ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); e.center = P(a.c); e.radius = a.r; [e.startAngle, e.endAngle] = (a.s > 0 ? [a.a, a.b] : [a.b, a.a]).map(up); put(e, 'Circles and arcs'); // arcs always run anticlockwise
+    } else if (s.wall) {
+      const e = new A.Hatch(); e.isSolid = true; e.pattern = A.HatchPattern.solid; for (const l of s.wall) { const b = new A.HatchBoundaryPathPolyline(); b.isClosed = true; b.vertices = l.map(P); e.paths.push(new A.HatchBoundaryPath([b])); } put(e, 'Wall fill');
+      for (const l of s.wall) { const o = new A.LwPolyline(l.map((p) => new A.LwPolylineVertex(new A.XY(p[0], p[1])))); o.isClosed = true; put(o, 'Walls'); }
     } else if (s.solid) {
       const e = new A.Hatch(); e.isSolid = true; e.pattern = A.HatchPattern.solid;
       for (const c of s.solid) { const b = new A.HatchBoundaryPathPolyline(); b.isClosed = true; b.vertices = c.flatMap((z) => { const L = Math.hypot(z[3][0] - z[0][0], z[3][1] - z[0][1]), bow = Math.max(...[1, 2].map((i) => Math.abs((z[3][0] - z[0][0]) * (z[0][1] - z[i][1]) - (z[0][0] - z[i][0]) * (z[3][1] - z[0][1])) / (L || 1))), n = L && bow < L * 0.004 ? 1 : 10; return Array.from({ length: n }, (_, i) => { const t = i / n, u = 1 - t; return new A.XYZ(...[0, 1].map((k) => u * u * u * z[0][k] + 3 * u * u * t * z[1][k] + 3 * u * t * t * z[2][k] + t * t * t * z[3][k]), 0); }); }); e.paths.push(new A.HatchBoundaryPath([b])); }
