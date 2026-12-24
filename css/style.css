@@ -52,8 +52,18 @@ label{font-weight:600;display:block;margin-bottom:5px}.hint{font-size:15px;color
 
 /* Front page */
 /* One screen: title, search and two buttons on white, and the yellow ruler along the bottom. Search results push the ruler down. */
-.front main{display:flex}.hero{flex:1;display:flex;flex-direction:column;padding-top:clamp(36px,13vh,150px)}.hero .band{max-width:860px;padding-bottom:40px}.hero .ruler{margin-top:auto;flex:none;border-bottom:0;border-top:4px solid var(--print);background:var(--tape);color:var(--print)}.hero h1{text-align:center;margin-bottom:clamp(20px,3.4vh,34px)}
-.hero h1{font-size:clamp(44px,8vw,88px);letter-spacing:-.015em}
+.front main{display:flex}.hero{flex:1;display:flex;flex-direction:column;padding-top:clamp(28px,9vh,120px)}.hero .band{max-width:920px;padding-bottom:28px}.track{margin-top:auto;flex:none}.hero .ruler{border-bottom:0;border-top:4px solid var(--print);background:var(--tape);color:var(--print)}.hero h1{text-align:center;margin-bottom:clamp(20px,3.4vh,34px)}
+.hero h1{font-size:clamp(46px,7.2vw,86px);letter-spacing:-.015em}
+/* The changing words sit in boxes as wide as the longest word, so nothing around them moves */
+.pairs{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.16em .24em}.duo{display:flex;align-items:center;gap:.24em}@media(max-width:899px){.verb{width:100%}}
+.flip{display:grid;padding:.06em .18em .12em;overflow:hidden;position:relative}.flip>span{grid-area:1/1;visibility:hidden}.flip>.on{visibility:visible}
+.hero .have{background:var(--tape);color:var(--print);padding-bottom:.18em}.have::after{content:'';position:absolute;inset:auto 0 0;height:.12em;background:repeating-linear-gradient(90deg,var(--print) 0 2px,transparent 2px .11em)}.want{background:var(--print);color:var(--tape)}
+@media(prefers-reduced-motion:no-preference){.flip>.on{animation:roll .45s cubic-bezier(.2,.8,.3,1)}.want>.on{animation-delay:.08s;animation-fill-mode:backwards}@keyframes roll{from{transform:translateY(-105%)}}}
+.pause{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:.2em;min-height:32px;padding:0 6px;cursor:pointer}footer :focus-visible{outline-color:#ffd21f}
+/* The car stands on the ruler and drives with the pointer */
+.lane{position:relative;height:clamp(40px,4.6vw,64px);pointer-events:none}.car{position:absolute;left:0;bottom:-1px;width:clamp(150px,18vw,250px);pointer-events:auto;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.car svg{display:block;width:100%}.car.back svg{transform:scaleX(-1)}
+.wheel{transform-box:fill-box;transform-origin:center}
+.wind{position:absolute;right:100%;top:22%;width:46%;height:52%;margin-right:8px;opacity:0;background:linear-gradient(var(--print),var(--print)) 100% 0/70% 3px,linear-gradient(var(--red,#c0261a),var(--red,#c0261a)) 100% 50%/100% 3px,linear-gradient(var(--print),var(--print)) 100% 100%/55% 3px;background-repeat:no-repeat;transition:opacity .15s}.car.fast .wind{opacity:1}.car.back .wind{right:auto;left:100%;margin:0 0 0 8px;transform:scaleX(-1)}
 .searchrow{display:flex;gap:10px}
 .searchrow input{background:#fff;color:#17150f;border:3px solid var(--print);font-size:clamp(18px,2.2vw,22px);min-height:60px}.searchrow ::placeholder{color:#5c5745}
 .searchrow .btn{min-height:60px;padding-inline:26px;font-size:19px}
