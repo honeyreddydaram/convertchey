@@ -83,4 +83,5 @@ export const TOOLS = [
   { id: 'dates', cat: 'time', title: 'Days between dates', desc: 'Count the days, weeks and months between two dates, or add time to a date.', words: 'age duration difference calculator countdown', load: () => import('./tools/time.js').then((m) => ({ default: m.dates })) },
 ];
 
+// Every converter also needs an address in paths.js and a help text in pages.js.
 export const toolById = (id) => TOOLS.find((t) => t.id === id);

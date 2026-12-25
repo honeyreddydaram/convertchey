@@ -1,3 +1,4 @@
+import { href } from './paths.js';
 import { TOOLS } from './registry.js';
 import { UNITS, findPair, convertUnit } from './lib/units.js';
 import { parseNumber, pretty } from './lib/numbers.js';
@@ -5,10 +6,7 @@ import { parseNumber, pretty } from './lib/numbers.js';
 const CURRENCY = 'USD EUR GBP INR JPY AUD CAD CHF CNY NZD SGD HKD KRW SEK NOK DKK PLN CZK HUF RON TRY ZAR BRL MXN IDR MYR PHP THB ILS ISK'.split(' ');
 const MONEY_WORDS = { $: 'USD', '€': 'EUR', '£': 'GBP', '₹': 'INR', '¥': 'JPY', dollar: 'USD', dollars: 'USD', euro: 'EUR', euros: 'EUR', rupee: 'INR', rupees: 'INR', yen: 'JPY', yuan: 'CNY' };
 const money = (t) => (CURRENCY.includes(t.toUpperCase()) ? t.toUpperCase() : MONEY_WORDS[t.toLowerCase()]);
-export const link = (id, params = {}) => {
-  const q = new URLSearchParams(params).toString();
-  return `#/${id}${q ? '?' + q : ''}`;
-};
+export const link = href;
 
 // "5 km to miles" -> a ready answer. Returns null when the text is not a conversion.
 export function quickAnswer(q) {

@@ -157,3 +157,11 @@ test('hand sketches become exact drawings', async () => {
   }
   assert.throws(() => trace({ ...paper(600, 400).photo(), mode: 'engineer' }), /No drawing was found/);
 });
+
+test('every converter has its own up-to-date page', async () => {
+  const { build } = await import('../tools/build-pages.mjs'), { PATHS, pageOf, oldLink, href, BASE } = await import('../js/paths.js'), { TOOLS } = await import('../js/registry.js'), { readFile } = await import('node:fs/promises');
+  for (const [f, text] of Object.entries(await build())) assert.equal(await readFile(new URL(`../${f}`, import.meta.url), 'utf8').catch(() => ''), text, `${f} is old. Run: node tools/build-pages.mjs`);
+  assert.deepEqual(TOOLS.filter((t) => !PATHS[t.id]), []); const all = Object.values(PATHS); for (const i of [0, 1]) assert.equal(new Set(all.map((x) => x[i])).size, all.length); for (const [slug, title] of all) { assert.match(slug, /^[a-z0-9-]+$/); assert.ok(title.length <= 52, title); }
+  assert.equal(pageOf(href('length')), 'length'); assert.equal(pageOf(`${BASE}length-converter`), 'length'); assert.equal(pageOf(BASE), ''); assert.equal(pageOf(`${BASE}nope/`), null);
+  assert.equal(oldLink('#/length?v=5&from=cm'), `${BASE}length-converter/?v=5&from=cm`); assert.equal(oldLink('#/c/units'), `${BASE}unit-converters/`); assert.equal(oldLink('#/'), BASE); assert.equal(oldLink('#/nope'), null); assert.equal(oldLink('#main'), null);
+});

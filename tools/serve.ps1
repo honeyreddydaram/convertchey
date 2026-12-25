@@ -33,7 +33,7 @@ while ($listener.IsListening) {
   $res = $ctx.Response
   try {
     $rel = [System.Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/')
-    if ($rel -eq '') { $rel = 'index.html' }
+    if ($rel -eq '' -or $rel.EndsWith('/')) { $rel += 'index.html' }
     $full = [System.IO.Path]::GetFullPath((Join-Path $root $rel))
     if (-not $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $full -PathType Leaf)) {
       $res.StatusCode = 404

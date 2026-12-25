@@ -71,3 +71,12 @@ npm install
 npm test                # conversion maths and text
 npm run test:browser    # every page and real files, needs Playwright with Chromium
 ```
+
+## Pages and search engines
+
+Every converter has its own address, such as `/hand-sketch-to-dwg/`. These page files are made by a script, so don't edit them by hand.
+
+- Addresses and search titles are in `js/paths.js`. Help texts are in `js/pages.js`.
+- After changing those files, `js/registry.js` or `index.html`, run `node tools/build-pages.mjs`. A test fails if you forget.
+- To move to your own domain, change `SITE` at the top of `tools/build-pages.mjs` and run it again.
+- Old links such as `#/length?v=5` still work.

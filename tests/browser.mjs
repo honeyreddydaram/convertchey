@@ -33,15 +33,15 @@ async function context(opts) {
 }
 const watch = (p, errs) => { p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); };
 
-const { TOOLS, CATEGORIES } = await import('../js/registry.js');
-const pages = ['', '?q=5 km to miles', '?q=zzzz', 'nope', 'all', ...CATEGORIES.map((c) => 'c/' + c.id), ...TOOLS.map((t) => t.id)];
+const { TOOLS, CATEGORIES } = await import('../js/registry.js'), { PATHS } = await import('../js/paths.js');
+const pages = ['', '?q=5 km to miles', '?q=zzzz', '#/nope', ...Object.values(PATHS).map(([slug]) => `${slug}/`)];
 for (const [scheme, width] of [['light', 1280], ['dark', 360]].filter(([x]) => x === part)) {
   const c = await context({ colorScheme: scheme, viewport: { width, height: 800 } }), p = await c.newPage(), errs = []; watch(p, errs);
   const before = bad; await p.goto(URL0);
   // axe is added from the test side, so the page's own security rule still applies to everything else
   for (const path of pages) {
     errs.length = 0;
-    await p.goto(URL0 + '#/' + path); await p.waitForTimeout(150); await p.waitForFunction(() => !document.querySelector('.loading'));
+    await p.goto(URL0 + path); await p.waitForTimeout(150); await p.waitForFunction(() => document.querySelector('#menu a') && !document.querySelector('.loading') && (!document.querySelector('.work') || document.querySelector('.about'))); if (path.endsWith('/')) { const [t, slug] = [await p.title(), path.slice(0, -1)], want = Object.values(PATHS).find((x) => x[0] === slug)[1]; if (!t.startsWith(want) || !p.url().endsWith(path)) check(false, `title or address of ${path}: ${t} ${p.url()}`); }
     await p.evaluate(readFileSync(axe, 'utf8') + ';0');
     const r = await p.evaluate(async () => ({ v: (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((x) => `${x.id}: ${x.nodes[0].target} ${x.nodes[0].failureSummary.slice(0, 160)}`), wide: document.documentElement.scrollWidth - innerWidth }));
     if (r.v.length || r.wide > 0 || errs.length) check(false, `${scheme} ${width}px /${path} ${JSON.stringify([r, errs])}`);
@@ -195,7 +195,10 @@ await go('qr'); const [qr] = await Promise.all([p.waitForEvent('download'), p.ge
 await go('word?to=pdf'); await p.evaluate(() => { window.printed = 0; new MutationObserver(() => { const f = document.getElementById('print-frame'); if (f) f.addEventListener('load', () => { window.printed = f.contentDocument.body.textContent; }); }).observe(document.body, { childList: true }); });
 await p.locator('input[type=file]').setInputFiles(F('doc.docx')); await p.locator('.filetool .btn.main').click(); await p.waitForTimeout(2500); check(/Report title/.test(await p.evaluate(() => window.printed)), 'Word to PDF opens the print view');
 
-const off = await browser.newContext(), q = await off.newPage(); await q.goto(URL0); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForTimeout(500); await off.setOffline(true); await q.goto(URL0 + '#/length'); await q.reload(); await q.locator('.pair').waitFor({ timeout: 5000 }).then(() => check(true, 'works offline'), () => check(false, 'works offline'));
+const off = await browser.newContext(), q = await off.newPage(); await q.goto(URL0); await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForTimeout(500); await off.setOffline(true); await q.goto(URL0 + 'length-converter/?v=3&from=ft&to=m').catch(() => {}); await q.locator('.pair').waitFor({ timeout: 5000 }).then(async () => check(await q.locator('.num').nth(1).inputValue() === '0.9144' && q.url().includes('/length-converter/?v=3'), 'works offline, also on a page that was never opened'), () => check(false, 'works offline'));
+{ await p.goto(URL0 + '#/length?v=3&from=ft&to=m'); await p.locator('.pair').waitFor(); check(p.url() === URL0 + 'length-converter/?v=3&from=ft&to=m' && await p.locator('.num').nth(1).inputValue() === '0.9144', 'an old link still works and shows the new address');
+  await p.evaluate(() => { window.same = true; }); await p.locator('.side-nav').getByRole('link', { name: 'Area', exact: true }).click(); await p.waitForURL('**/area-converter/'); await p.locator('.about table').first().waitFor(); check(await p.evaluate(() => window.same) && /^Area converter/.test(await p.title()) && await p.locator('h1').innerText() === 'Area', 'links change the address without loading everything again'); await p.goBack(); await p.waitForURL('**/length-converter/?*'); check(await p.locator('h1').innerText() === 'Length and distance', 'the back button works');
+  const cx = await browser.newContext({ javaScriptEnabled: false }), z = await cx.newPage(); await z.goto(URL0 + 'hand-sketch-to-dwg/'); check(await z.locator('h1').innerText() === 'Hand sketch to DWG or DXF' && await z.locator('.about li').count() === 4 && await z.locator('main a').count() > 15, 'search engines can read a page without running it'); await cx.close(); }
 }
 
 if (part === 'compare') {
